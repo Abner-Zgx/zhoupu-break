@@ -359,14 +359,32 @@ for(let b of [-.68,.68])piece(2.32,.98,b,.08,.22,.51,0xcc1924)
 for(let b of [-.67,.67])piece(-2.31,.94,b,.09,.3,.47,0xfff9bb)}
 function tree(x,z){let g=group(x,z,1.3,'树');part(g,0,2,0,.5,4,.5,0x513e35);part(g,0,4.65,0,3,2.8,3,pick([0x778941,0x497558,0xa39f4e]));part(g,0,6,0,2,1.3,2,0x91a451)}
 car(14,4,-.02);car(29,-9,.15)
+// Keep far districts as seeds. Instantiate a tile once and retain destruction.
+const tiles=new Map()
+function queueAt(x,z,build,...args){
+ const key=Math.floor(x/96)+','+Math.floor(z/96)
+ if(!tiles.has(key))tiles.set(key,[])
+ tiles.get(key).push([x,z,rand(),build,args])
+}
+function expandAround(pos){
+ const save=seed
+ for(let i=Math.floor((pos.x-280)/96);i<=Math.floor((pos.x+280)/96);i++)
+ for(let j=Math.floor((pos.z-280)/96);j<=Math.floor((pos.z+280)/96);j++){
+  let k=i+','+j,items=tiles.get(k)
+  if(!items)continue
+  for(let [x,z,r,fn,args] of items){seed=Math.round(r*2147483647);fn(x,z,...args)}
+  tiles.delete(k)
+ }
+ seed=save
+}
 for(let s of lines){
 if(s.n||s.w<7)continue
 for(let t=0;t<s.l;t+=16){
 let u=s.dx/s.l,v=s.dz/s.l,x=s.a+t*u,z=s.b+t*v,key=Math.round(x/13)+','+Math.round(z/13)
 if(corridor(x,z,3)||reserved(x,z,5)||used.has(key)||Math.hypot(x,z)<34)continue
 used.add(key)
-if(rand()<.28)car(x-v*2,z+u*2,-Math.atan2(v,u))
-if(rand()<.65)tree(x+v*(s.w/2+1),z-u*(s.w/2+1))
+if(rand()<.28)queueAt(x-v*2,z+u*2,car,-Math.atan2(v,u))
+if(rand()<.65)queueAt(x+v*(s.w/2+1),z-u*(s.w/2+1),tree)
 }}
 let roadmask=surface.image.getContext('2d').getImageData(0,0,4096,2780).data
 for(let x=-660;x<2040;x+=23)for(let z=-730;z<1060;z+=23){
@@ -375,7 +393,7 @@ let ok=true,near=false
 for(let a of [-8,0,8])for(let b of [-8,0,8]){
 let i=4*(Math.floor((z+b-Z)*2780/H)*4096+Math.floor((x+a-X)*4096/W))
 if(roadmask[i]!=119)ok=false}
-if(ok)tower(x,z,11+rand()*6,10+rand()*7,2+Math.floor(rand()**2*9))
+if(ok)queueAt(x,z,tower,11+rand()*6,10+rand()*7,2+Math.floor(rand()**2*9))
 }
 for(let {x,z,u,v,name,bg,h,i} of places){
 let shop=i===3,rot=Math.atan2(-u,-v)
@@ -468,7 +486,7 @@ let playing=false,started=false,kills=0,total=0,keys={},yaw=-1.4,pitch=.04,vy=0,
 C.position.set(-4,2.5,1)
 for(let i=0;i<4;i++)drone()
 if(typeof Image!=='undefined'){
-new T.TextureLoader().load('wall.jpg',t=>{
+new T.TextureLoader().load('tiles.webp',t=>{
  t.anisotropy=8;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true
  towers.material.map=t
  if(towers.localBatch)towers.localBatch.material.map=t
@@ -592,6 +610,7 @@ function refresh(force=false){
 if(!force&&lastCenter.distanceTo(C.position)<10)return
 lastCenter.copy(C.position)
 light.position.copy(C.position).add(new V(39,44,69));light.target.position.copy(C.position);R.shadowMap.needsUpdate=true
+expandAround(C.position)
 nearby=groups.filter(g=>g.alive&&(g.x-C.position.x)**2+(g.z-C.position.z)**2<270**2)
 trim.count=roof.count=foliage.count=trunks.count=cabins.count=bodies.count=tires.count=0
 nearby.sort((a,b)=>(a.x-C.position.x)**2+(a.z-C.position.z)**2-(b.x-C.position.x)**2-(b.z-C.position.z)**2)
@@ -604,7 +623,6 @@ m.getMatrixAt(p.i,obj.matrix);b.setMatrixAt(i,obj.matrix)
 m.getColorAt(p.i,color);b.setColorAt(i,color)}
 for(let m of [blocks,towers]){let b=m.localBatch;b.instanceMatrix.needsUpdate=true;if(b.instanceColor)b.instanceColor.needsUpdate=true}
 }
-refresh()
 let ray=new T.Raycaster(),zero=new T.Vector2(),point=new V(),hide=new T.Matrix4().makeScale(0,0,0)
 function removePart(p){if(!p.alive)return;p.alive=false;p.m.setMatrixAt(p.i,hide);p.m.instanceMatrix.needsUpdate=true;burst(p.pos,p.col,8)}
 let bus,beat=0,foot=0,beatNo=0,meter,sampleBank=new Map(),soundPeak=0
@@ -979,6 +997,8 @@ refresh(true)
 else if(range<190){hit.y=heightAt(hit.x,hit.z);if(Math.abs(bank(hit.x,hit.z))<5.8&&Math.abs(lateral(hit.x,hit.z))>6.5){burst(hit,0x87ceeb);return}burst(hit,0x454453);let mark=detail(S,hit.x,hit.y+.025,hit.z,2.5,.04,2.5,0x242432,new T.CylinderGeometry(.5,.5,1,9));particles.push(mark);if(particles.length>120){let m=particles.shift();S.remove(m);m.geometry.dispose();m.material.dispose()}}
 }
 function pauseGame(win=false){
+$('menu').classList.add('paused')
+$('town').setAttribute('data-wave',String(wave))
 playing=false;holding=false;keys={};stick=[0,0];if(document.pointerLockElement)document.exitPointerLock()
 $('menu').style.display='flex';$('hud').style.display='none';$('reset').hidden=false
 $('tabs').hidden=true;$('mode').hidden=true;$('place').hidden=!free||choosing||ended;$('perks').hidden=!choosing
@@ -991,7 +1011,7 @@ enableAudio()
 let fresh=!started;playing=true;$('menu').style.display='none';$('hud').style.display='block'
 if(fresh){free=$('mode').value==='free';if(!free){travel(4);yaw=checkpoints[0].yaw;pitch=.08}wave=1;begin()}
 started=true
-if(matchMedia('(pointer:fine)').matches)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+if(matchMedia('(pointer:fine)').matches&&navigator.userActivation?.isActive)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
 $('start').onclick=resumeGame
 $('reset').onclick=()=>location.reload()
@@ -1006,8 +1026,9 @@ if(buff==='hp'){maxHP+=50;hp+=50}
 hp=Math.min(maxHP,hp+25);wave++;choosing=false;navigate();resumeGame()}
 $('mode').onchange=()=>{let f=$('mode').value==='free';$('place').hidden=!f
 if(!f){$('place').value='4';travel(4)}
-$('desc').textContent=f?'自由探索周浦，怪物不会反击。':'从东南二村沿周市路推进，在咸塘港桥上击败龙舟。'}
+$('desc').innerHTML=f?'自由探索周浦，怪物不会反击。':'从东南二村出发，沿周市路向南。<br>在祝家港路口右转，上桥迎战咸塘龙舟。'}
 function modeSwitch(v){
+ $('menu').classList.toggle('exploring',v==='free')
  $('mode').value=v;$('mode').onchange()
  $('patrol').classList.toggle('active',v==='guard');$('explore').classList.toggle('active',v==='free')
  $('start').lastChild.nodeValue=v==='guard'?'开始巡防':'进入街区'}
@@ -1020,7 +1041,7 @@ onblur=()=>{if(playing)pauseGame()}
 document.onpointerlockchange=()=>{if(playing&&!document.pointerLockElement)pauseGame()}
 let touch,tx,ty
 function aim(x,y){yaw-=x;pitch=Math.max(-1.32,Math.min(1.35,pitch-y))}
-canvas.onpointerdown=e=>{if(!playing)return;if(sound&&ac?.state==='suspended')ac.resume();if(e.pointerType==='touch'){touch=e.pointerId;tx=e.clientX;ty=e.clientY}else{holding=true;if(shot<=0)shoot()}}
+canvas.onpointerdown=e=>{if(!playing)return;if(e.pointerType==='mouse'&&!document.pointerLockElement)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{};if(sound&&ac?.state==='suspended')ac.resume();if(e.pointerType==='touch'){touch=e.pointerId;tx=e.clientX;ty=e.clientY}else{holding=true;if(shot<=0)shoot()}}
 onpointermove=e=>{if(!playing)return;if(e.pointerType==='mouse')aim(e.movementX*.0025,e.movementY*.0025);else if(e.pointerId===touch){aim((e.clientX-tx)*.005,(e.clientY-ty)*.005);tx=e.clientX;ty=e.clientY}}
 onpointerup=e=>{if(e.pointerType==='mouse')holding=false;if(touch===e.pointerId)touch=null}
 $('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);holding=true;if(playing&&shot<=0)shoot()}
@@ -1079,9 +1100,9 @@ gun.visible=playing;gun.position.x=C.aspect<.85?.235:.32;gun.position.y=C.aspect
 gun.position.z=-.59+kick*kick*.115;gun.rotation.x=kick*kick*.17
 for(let m of sparks)if(m.visible){m.life-=dt;m.v.y-=23*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*6;m.rotation.z+=dt*4;if(m.life<0||m.position.y<0)m.visible=false}
 ripple.value=clock;district.visible=Math.hypot(C.position.x-296,C.position.z-110)<300
-R.render(S,C)}
+R.render(S,C);if(!window.worldPainted){window.worldPainted=true;performance.mark('worldPainted')}}
 requestAnimationFrame(frame)}
-$('place').value='4';travel(4);frame(0)
+travel(Number($('place').value));frame(0)
 
 function travel(index){
 if(started&&!free)return
@@ -1093,3 +1114,13 @@ if(started){for(let b of bolts)b.visible=false;for(let o of drones)if(o.visible)
 refresh(true);radar();next=0
 }
 $('place').onchange=e=>{travel(Number(e.target.value));$('desc').textContent=e.target.selectedIndex?'已选择 '+(places[Number(e.target.value)]?.name||'祝家港路 · 咸塘港')+' · 暂停可切换地点':'从周浦站出发，自由探索街区。'}
+
+if(typeof document!=='undefined'&&document.body.dataset){
+ sound=document.body.dataset.silent!=='yes'
+ window.townReady=true
+ performance.mark('townReady')
+ $('start').disabled=false
+ $('loadNote').hidden=true
+ if(document.body.dataset.action==='listen')testAudio()
+ if(document.body.dataset.action==='start')resumeGame()
+}

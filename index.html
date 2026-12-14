@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>周浦破界 · ZHOUPU BREAK</title>
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>周浦破界 · ZHOUPU BREAK</title>
 <style>*{box-sizing:border-box;touch-action:none;user-select:none}
 :root{--gold:#ffda94;--jade:#60eedb;--ink:#071820;--rim:1px solid #ffdf9d52}
 body{margin:0;overflow:hidden;color:#fffbf1;background:#071820;font:600 16px/1.45 "PingFang SC","Microsoft YaHei",sans-serif}
@@ -6,7 +6,7 @@ canvas,section{position:fixed;inset:0}section{pointer-events:none}
 button,select,a{pointer-events:auto;color:inherit;font:inherit;cursor:pointer}
 button,select{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:0;background:none;padding:0;transition:.2s}
 button:hover{filter:brightness(1.18);color:var(--gold)}button:active{transform:scale(.96)}[hidden]{display:none!important}
-#menu{display:flex;align-items:center;padding:0 7vw;isolation:isolate;background:#071820 url(cover.jpg) 50% 45%/cover no-repeat}
+#menu{display:flex;align-items:center;padding:0 7vw;isolation:isolate;background:#071820}
 #menu:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#031119f5,#041721be 26%,#01101a35 54%,transparent 75%),linear-gradient(0deg,#010d14d9,transparent 25%,transparent 82%,#00111e55)}
 header,footer,#audioPanel{position:absolute;display:flex;align-items:center;font-size:14px;gap:10px}
 header{top:5.5%;letter-spacing:.16em}header svg{color:var(--gold);width:18px}header i{width:23px;height:1px;background:#fcdca899}
@@ -51,12 +51,120 @@ header{display:none}footer{bottom:5%;font-size:0}footer:before{content:'WASD 移
 #cross:empty{background:#fff;width:4px;height:4px;box-shadow:none}
 #cross:empty:after{position:absolute;inset:-9px;content:'';border:2px solid #fffb;border-radius:50%;mask:conic-gradient(black 0deg 20deg,transparent 20deg 70deg,black 70deg 110deg,transparent 110deg 160deg,black 160deg 200deg,transparent 200deg 250deg,black 250deg 290deg,transparent 290deg 340deg,black 340deg)}
 @media(max-width:460px){#menu{padding-bottom:12vh}#menu:has(#place:not([hidden])) h1{font-size:13vw}#tabs{width:82vw}#tabs button{font-size:15px}}
+#menu{background:radial-gradient(ellipse at 72% 42%,#143942 0,#091f28 47%,#06171f 77%);overflow:hidden}
+#menu:before{background:linear-gradient(90deg,#06182177,transparent 58%),repeating-linear-gradient(0deg,transparent 0 39px,#8bc1bf09 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,#8bc1bf09 39px 40px)}
+#town{position:absolute;right:-1%;top:50%;width:62vw;max-height:100%;transform:translateY(-50%);z-index:-1}
+#loadNote{display:block;color:#9be6d9;margin-top:12px;font-size:14px}
+#start:disabled{opacity:.65;cursor:progress}
+.trail{animation:flow 1.6s linear infinite}
+.ping{transform-origin:365px 158px;animation:ripple 2s ease-out infinite}
+@keyframes flow{to{stroke-dashoffset:-54}}@keyframes ripple{0%{transform:scale(.75);opacity:1}100%{transform:scale(1.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ping,.trail{animation:none}}
+#menu.exploring #town .trail,#menu.exploring .ping{animation:none}
+#menu h1{font-size:min(7.5vw,14vh)}
+@media(max-width:760px),(max-aspect-ratio:4/5){
+ #menu{padding-bottom:10vh}#menu:before{background:linear-gradient(0deg,#051720 37%,transparent 65%)}
+ #town{top:3%;height:48%;max-height:48%;width:125%;right:-11%;transform:none}
+ #menu h1{font-size:min(14vw,7.7vh);margin:.5vh 0 1.8vh}
+ .panel{width:100%}#tabs{width:100%;justify-content:flex-start}
+ p{margin:1.2vh 0 1.9vh;font-size:clamp(12px,3.6vw,16px)}
+ #audioPanel{top:1.5vh;right:3vw}#audioPanel button{padding:6px 9px}
+ #start{padding:10px 18px}
+ footer{bottom:4%}
+ #loadNote{position:absolute;bottom:7%;font-size:12px}
+ #menu.exploring #town{height:41%}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #menu{align-items:center;padding-bottom:0}#town{width:57%;height:100%;max-height:100%;right:-1%;top:3%}
+ #menu h1{font-size:min(7vw,13vh)}.panel{width:46vw}#tabs{gap:14px}#tabs button{font-size:13px}
+ p{font-size:12px}#menu:before{background:none}#loadNote{position:static}
+}
+#town{overflow:hidden}
+#districtMap,.exploring #patrolMap{display:none}
+.exploring #districtMap{display:inline}
+#districtMap g[data-spot]{fill:#d5e6e5;font-size:23px;cursor:pointer;pointer-events:auto;stroke:#071820;stroke-width:7px;paint-order:stroke}
+#districtMap g[data-spot] circle{stroke:#92bcbc;stroke-width:3;fill:#0c343d}
+#districtMap g[data-spot].selected,#districtMap g[data-spot]:hover{fill:#ffdc91;font-weight:800}
+#districtMap g[data-spot].selected circle{fill:#ffd481;stroke:#f3ab44;stroke-width:8}
+#town[data-wave="2"] .ping{transform:translate(33px,146px);animation:none}
+#town[data-wave="3"] .ping{transform:translate(71px,296px);animation:none}
+#town[data-wave="4"] .ping{transform:translate(-49px,323px);animation:none}
+@media(max-width:760px),(max-aspect-ratio:4/5){#menu.exploring #town{top:5%;height:45%;width:106%;right:-3%}}
+@media(max-height:560px) and (orientation:landscape){#menu.exploring #town{top:3%;height:100%;width:57%;right:-1%}}
 </style>
 <section id="hud"><div id="danger"></div><div id="vitals"><div id="life"></div><div class="track"><i id="hpFill"></i></div></div><div id="msg"></div><button id="pulse"><i><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M2 8Q5 5 9 8T16 8T23 8 M2 12Q5 9 9 12T16 12T23 12 M2 16Q5 13 9 16T16 16T23 16"/></svg></i><span id="power"></span></button><canvas id="map" width="300" height="300"></canvas><div id="stat"></div><button aria-label="暂停" id="pause"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M8 5v14M16 5v14"/></svg></button><div id="cross"></div><div id="location"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg><span id="street"></span></div><button id="fire">开火</button><div id="pad">✥</div></section>
-<section id="menu"><header><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg> 上海 <i></i> 浦东新区 · 周浦镇</header>
-<div class="panel"><div class="eyebrow"><em></em> ZHOU​PU BREAK <em></em></div>
-<h1>周浦破界<sup>咸塘<br>风云</sup></h1>
+<section id="menu"><svg id="town" viewBox="0 0 720 640" xmlns="http://www.w3.org/2000/svg" aria-label="周浦巡防路线示意图，东南二村出发，经周市路和祝家港路，向西到咸塘港桥" role="img">
+<defs>
+ <pattern id="block" width="159" height="126" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)"><rect width="159" height="126" fill="#102b34"/><path d="M0 0H159V126H0ZM15 9h67v37H15zM91 9h54v37H91zM15 56h130v61H15z" fill="none" stroke="#31515a" stroke-width="3"/><path d="M21 15h54v10H21zm0 17h47v8H21zm76-16h42v23H97zM21 63h41v46H21zm50 0h65v9H71zm0 18h65v9H71zm0 19h55v9H71z" fill="#284650"/></pattern>
+ <pattern id="waves" width="28" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)"><path d="M0 9q7-5 14 0t14 0" stroke="#67d7c2" fill="none" opacity=".38"/></pattern>
+ <pattern id="lit" width="14" height="13" patternUnits="userSpaceOnUse"><rect width="14" height="13" fill="#7e795e"/><path fill="#ffdb8e" d="M2 2h5v6H2z"/><path fill="#15353c" d="M9 2h3v6H9z"/></pattern>
+ <g id="home"><path d="M0 0h67v34H0z" fill="url(#lit)"/><path d="M67 0l13-9v34l-13 9z" fill="#445151"/><path d="M-4 0L9-11h76L71 0Z" fill="#c57746" stroke="#ffc88d"/><path d="M-4 0h75v3H-4z" fill="#764839"/><path d="M-6 35h76l13-9" stroke="#b0ad89" fill="none"/></g>
+ <g id="tree"><path d="M0 0V-12" stroke="#b8955e" stroke-width="3"/><circle cy="-13" r="9" fill="#155650" stroke="#52a494"/><circle cy="-17" cx="-3" r="6" fill="#418471"/></g>
+ <g id="jetty"><path d="M-85 8Q0-22 85 8V22H56Q0-12-56 22H-85Z" fill="#d5af73" stroke="#ffdc9a" stroke-width="2"/><path d="M-85 -8Q0-38 85-8M-86-9V8M-65-15V2M-44-19V-3M-22-23V-6M0-24V-7M22-23V-6M44-19V-3M65-15V2M85-9V8" stroke="#ffe6ab" stroke-width="3" fill="none"/><path d="M-85-30v25m170-25v25" stroke="#b6c7af" stroke-width="2"/><path d="M-91-32h12v11h-12zm170 0h12v11H79z" fill="#ff693c"/><path d="M-40 21h80m-67 6h54M-7 33H9" stroke="#7edccb" stroke-width="2"/></g>
+ <radialGradient id="shade"><stop offset=".34" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient>
+ <mask id="fade"><ellipse cx="355" cy="320" rx="399" ry="320" fill="url(#shade)"/></mask>
+ <path id="river" d="M205-60Q213 60 224 138L257 318Q265 394 297 447T351 625L370 715M-10 94L179 64L216 69"/>
+ <path id="streetgrid" d="M103 -15L109 67L143 121L161 210L212 424L264 666M339-36L343 64L398 304L436 454M20 541L300 483L436 454L589 409L766 353M-35 203L156 173M-34 244L155 221M30 628L720 480M506 0L629 640M645 0L720 354"/>
+ <path id="journey" d="M365 158L398 304L436 454L316 481"/>
+</defs>
+<g id="districtMap"><g mask="url(#fade)"><path fill="url(#block)" d="M0 0H720V640H0Z" opacity=".55"/><path d="M334,-69 325,-64M325,-64 334,-43M19,155 22,176 22,176 26,384M393,325 335,327 335,327 97,383 97,383 26,384M327,-60 335,-39 335,-39 350,-26 350,-26 393,0M428,327 376,326M699,249 707,244 707,244 742,209 742,209 778,201 778,201 792,204 792,204 799,208 799,208 806,205M462,493 460,458 460,458 456,444 456,444 443,421 443,421 437,395 437,395 428,327M376,-11 478,62 478,62 484,79 484,79 493,133 493,133 519,255 519,255 511,277 511,277 503,284 503,284 444,286 444,286 431,311 431,311 428,327M786,497 641,543 641,543 490,574M478,689 493,628 493,628 490,574 490,574 486,554 486,554 465,517 465,517 461,476" stroke="#1d767b" stroke-width="11" fill="none"/><path d="M292,31 198,55 198,55 147,59 147,59 70,61 70,61 1,68M237,501 232,484 232,484 199,291 199,291 172,179M304,189 311,186 311,186 401,172M401,148 391,134M396,131 356,30M208,121 266,106 266,106 340,95 340,95 356,85 356,85 375,78M401,358 215,380M292,31 347,24 347,24 363,18 363,18 401,-2M255,241 261,242 261,242 335,232M304,189 272,197M83,501 77,449 77,449 71,429 71,429 67,390M279,663 232,484 232,484 230,468M57,610 97,602 97,602 130,601 130,601 174,594 174,594 176,591 176,591 185,588 185,588 340,556 340,556 401,538M105,682 79,468M467,-34 511,-53M367,178 412,169M396,131 367,58M441,248 412,169 412,169 400,146 400,146 391,134M500,144 584,124 584,124 627,111 627,111 655,108 655,108 743,88 743,88 790,84M412,169 500,144M790,84 799,82M367,81 375,78M404,358 367,361M424,114 437,134 437,134 445,160M476,259 486,226 486,226 483,220 483,220 462,197 462,197 458,185 458,185 458,156M367,15 469,-36 469,-36 511,-53M569,501 790,457M685,478 649,285M444,527 736,468M367,548 444,527M685,478 683,468M441,248 486,432" stroke="#35535c" stroke-width="4" fill="none"/><path d="M281,-34 280,-54M280,-54 280,-60M355,261 309,197 309,197 302,183 302,183 299,164 299,164 298,68 298,68 284,-13 284,-13 280,-54M280,-60 280,-68M299,142 180,177 180,177 132,188 132,188 100,189M401,127 382,137 382,137 299,136M129,501 401,452M280,-54 280,-60M38,511 85,508 85,508 152,498 152,498 318,468M457,-71 469,-34M673,-34 671,-40M786,404 780,350 780,350 750,213M732,151 681,-16M748,205 735,159M678,-23 657,-68M793,488 786,412M794,501 794,501M458,-68 469,-36 469,-36 481,-13 481,-13 508,26 508,26 591,286M472,65 443,99 443,99 424,114 424,114 387,135 387,135 367,138M458,440 523,421 523,421 561,406 561,406 617,394 617,394 657,389M666,388 742,379M631,501 610,349 610,349 591,286M804,26 767,-68M367,459 449,443M657,389 666,388M653,682 652,686M653,682 637,554M637,554 626,468M799,553 794,501M793,488 791,468M641,688 802,659M653,682 615,689M159,-77 19,-52M19,314 79,312 79,312 324,269 324,269 401,250M100,189 -4,162M108,-68 19,-52M397,329 401,346M395,322 393,316 393,316 355,261M397,329 395,322M766,284 591,286M592,289 766,287M367,257 412,248 412,248 434,247 434,247 461,252 461,252 556,287 556,287 592,289M591,286 546,284M397,329 438,501M395,322 393,316 393,316 367,279M397,329 395,322M430,468 470,637 470,637 471,646 471,646 468,668M79,-63 79,-34M81,-34 82,-64M79,-68 81,10 81,10 107,289 107,289 153,501M156,501 125,366 125,366 110,290 110,290 89,56 89,56 85,32 85,32 81,-39 81,-39 82,-68M146,468 194,687M197,686 148,468" stroke="#45616a" stroke-width="8" fill="none"/></g><g data-spot="0" transform="translate(254 480)"><circle r="10"/><text text-anchor="middle" x="0" y="40">绿地景汇佳苑</text></g><g data-spot="1" transform="translate(356 551)"><circle r="10"/><text text-anchor="start" x="18" y="8">明天华城</text></g><g data-spot="2" transform="translate(107 257)"><circle r="10"/><text text-anchor="start" x="18" y="-12">美林小城</text></g><g data-spot="3" transform="translate(329 224)"><circle r="10"/><text text-anchor="end" x="-16" y="7">荣浦印务</text></g><g data-spot="4" transform="translate(467 354)"><circle r="10"/><text text-anchor="end" x="-18" y="11">东南二村</text></g><g data-spot="5" transform="translate(603 325)"><circle r="10"/><text text-anchor="middle" x="0" y="-24">金田花园</text></g><g data-spot="6" transform="translate(453 86)"><circle r="10"/><text text-anchor="middle" x="0" y="-26">文馨园</text></g><g data-spot="7" transform="translate(428 213)"><circle r="10"/><text text-anchor="start" x="18" y="-7">丽都苑</text></g><g data-spot="-1" transform="translate(106 307)"><circle r="10"/><text text-anchor="start" x="18" y="20">周浦站</text></g><g data-spot="8" transform="translate(454 441)"><circle r="10"/><text text-anchor="start" x="18" y="7">咸塘港桥</text></g></g><g id="patrolMap"><g mask="url(#fade)">
+<path fill="url(#block)" d="M-100-80H860V760H-100Z"/>
+<g fill="none"><use href="#river" stroke="#356d6b" stroke-width="58"/><use href="#river" stroke="#0c454d" stroke-width="52"/><use href="#river" stroke="url(#waves)" stroke-width="50"/>
+<use href="#streetgrid" stroke="#537078" stroke-width="20"/><use href="#streetgrid" stroke="#172e39" stroke-width="16"/><use href="#streetgrid" stroke="#65818a" stroke-width="1" stroke-dasharray="6 5"/></g>
+<g fill="#9bb4b5" font-size="16" text-anchor="middle" letter-spacing="3"><text transform="translate(140 296)rotate(77)">康沈公路</text><text transform="translate(114 61)rotate(-10)">周浦港</text><text transform="translate(586 285)rotate(79)">周东路</text><text transform="translate(173 488)rotate(-12)">横桥路</text></g>
+</g>
+<g opacity=".98"><use href="#home" x="259" y="75"/><use href="#home" x="240" y="111"/><use href="#tree" x="249" y="151"/><use href="#tree" x="272" y="153"/><use href="#tree" x="330" y="144"/><use href="#tree" x="316" y="285"/><use href="#tree" x="330" y="308"/><use href="#tree" x="268" y="374"/><use href="#tree" x="278" y="391"/><use href="#tree" x="292" y="409"/><use href="#tree" x="430" y="364"/><use href="#tree" x="451" y="378"/></g>
+<g fill="#79cbbe" font-weight="600" font-size="18" letter-spacing="9"><text transform="translate(233 200) rotate(80)">咸塘港</text></g>
+<use href="#journey" stroke="#df9535" fill="none" stroke-linejoin="round" stroke-width="13" opacity=".26"/><use href="#journey" stroke="#ffcd72" fill="none" stroke-linejoin="round" stroke-width="5"/>
+<use href="#journey" stroke="#fffadd" fill="none" stroke-dasharray="3 24" stroke-width="5" class="trail"/>
+<g stroke="#ffda91" stroke-width="3" fill="#0a2830"><circle cx="398" cy="304" r="9"/><circle cx="436" cy="454" r="9"/><circle cx="365" cy="158" r="13" stroke="#6efbe2"/></g>
+<circle cx="365" cy="158" r="6" fill="#5cffe1"/><circle cx="365" cy="158" r="21" class="ping" fill="none" stroke="#5cffe1"/>
+<g fill="#ffffed" font-size="24" style="paint-order:stroke;stroke:#091c24;stroke-width:6;stroke-linejoin:round">
+<text x="397" y="166" font-size="29">东南二村</text><text x="425" y="311">周市路</text><text x="462" y="472">祝家港路</text><text x="319" y="553" text-anchor="middle" fill="#ffda92" font-size="28">咸塘港桥</text>
+</g>
+<g font-size="15" fill="#81f4d8" letter-spacing="3"><text x="399" y="130">出发</text><text x="320" y="581" text-anchor="middle" fill="#ffb780">龙舟决战</text></g>
+<use href="#jetty" transform="translate(312 479) rotate(-12) scale(.86)"/>
+<g transform="translate(617 109)" fill="#e5dbc0" text-anchor="middle"><text y="-23" font-size="15">北</text><path d="M0-15L-9 15L0 10L9 15Z"/><path d="M0-15V10L9 15Z" fill="#917f65"/></g>
+</g></svg>
+<header><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg> 上海 <i></i> 浦东新区 · 周浦镇</header>
+<div class="panel"><div class="eyebrow"><em></em> SHANGHAI · ZHOUPU <em></em></div>
+<h1>周浦破界<sup>浦东<br>周浦</sup></h1>
 <div id="tabs"><button id="patrol" class="active"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg>周浦巡防</button><button id="explore"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><circle cx="12" cy="12" r="10"/><path d="M16 8l-2.4 5.6L8 16l2.4-5.6Z"/></svg>自由探索</button></div>
-<p id="desc">从东南二村出发，沿周市路向南推进。<br>穿过祝家港路口，在桥上迎战咸塘龙舟。</p><div id="perks" hidden><button data-buff="power">强击 +1</button><button data-buff="speed">速射 +39%</button><button data-buff="hp">生命 +50</button></div><div><select hidden id="mode" aria-label="模式"><option value="guard">周浦巡防</option><option value="free">自由探索</option></select><select hidden id="place" aria-label="选择出发地"><option value="-1">出发地 · 周浦站</option><option value="0">绿地景汇佳苑</option><option value="1">明天华城</option><option value="2">美林小城</option><option value="3">荣浦印务</option><option value="4" selected>出发地 · 东南二村</option><option value="5">金田花园</option><option value="6">文馨园</option><option value="7">丽都苑</option><option value="8">祝家港路 · 咸塘港</option></select></div><div><button id="start"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path fill="currentColor" d="M7 4l13 8-13 8Z"/></svg>开始巡防</button><button id="reset" hidden>重开</button></div></div><footer><kbd>WASD</kbd> 移动　<kbd>鼠标</kbd> 瞄准 / 射击　<kbd>空格</kbd> 跳跃　<kbd>E</kbd> 潮汐　<kbd>P</kbd> 暂停</footer><div id="audioPanel"><button id="listen"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M4 10v4 M8 6v12 M12 3v18 M16 7v10 M20 10v4"/></svg>试听音效</button><button id="audio"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M3 9h4l5-5v16l-5-5H3Z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg>声音开</button></div></section>
+<p id="desc">从东南二村出发，沿周市路向南。<br>在祝家港路口右转，上桥迎战咸塘龙舟。</p><div id="perks" hidden><button data-buff="power">强击 +1</button><button data-buff="speed">速射 +39%</button><button data-buff="hp">生命 +50</button></div><div><select hidden id="mode" aria-label="模式"><option value="guard">周浦巡防</option><option value="free">自由探索</option></select><select hidden id="place" aria-label="选择出发地"><option value="-1">出发地 · 周浦站</option><option value="0">绿地景汇佳苑</option><option value="1">明天华城</option><option value="2">美林小城</option><option value="3">荣浦印务</option><option value="4" selected>出发地 · 东南二村</option><option value="5">金田花园</option><option value="6">文馨园</option><option value="7">丽都苑</option><option value="8">祝家港路 · 咸塘港</option></select></div><div><button id="start"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path fill="currentColor" d="M7 4l13 8-13 8Z"/></svg>开始巡防</button><button id="reset" hidden>重开</button></div><span id="loadNote" role="status" hidden>正在加载街区…</span></div><footer><kbd>WASD</kbd> 移动　<kbd>鼠标</kbd> 瞄准 / 射击　<kbd>空格</kbd> 跳跃　<kbd>E</kbd> 潮汐　<kbd>P</kbd> 暂停</footer><div id="audioPanel"><button id="listen"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M4 10v4 M8 6v12 M12 3v18 M16 7v10 M20 10v4"/></svg>试听音效</button><button id="audio"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M3 9h4l5-5v16l-5-5H3Z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg>声音开</button></div></section>
 <aside><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · OpenMapTiles · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> · 路网缩放 22%</aside>
-<script src="three.js"></script><script src="map.js"></script><script src="game.js?v=canal4"></script></html>
+<script>
+(()=>{
+const el=id=>document.getElementById(id)
+function locate(){
+ for(const dot of document.querySelectorAll('[data-spot]'))dot.classList.toggle('selected',dot.dataset.spot===el('place').value)
+}
+for(const dot of document.querySelectorAll('[data-spot]'))dot.addEventListener('click',()=>{
+ if(el('place').hidden)return
+ el('place').value=dot.dataset.spot;el('place').dispatchEvent(new Event('change'))})
+el('place').addEventListener('change',locate)
+el('explore').addEventListener('click',locate)
+locate()
+function choose(v){
+ let f=v==='free'
+ el('menu').classList.toggle('exploring',f)
+ el('mode').value=v;el('place').hidden=!f
+ if(!f)el('place').value='4'
+ el('patrol').classList.toggle('active',!f);el('explore').classList.toggle('active',f)
+ el('desc').innerHTML=f?'选择出发地，自由探索周浦街区。':'从东南二村出发，沿周市路向南。<br>在祝家港路口右转，上桥迎战咸塘龙舟。'
+ el('start').lastChild.nodeValue=f?'进入街区':'开始巡防'
+}
+el('patrol').onclick=()=>choose('guard')
+el('explore').onclick=()=>choose('free')
+el('audio').onclick=()=>{let mute=document.body.dataset.silent!=='yes';document.body.dataset.silent=mute?'yes':'no';el('audio').lastChild.nodeValue=mute?'声音关':'声音开'}
+for(let id of ['listen','start'])el(id).onclick=()=>{
+ document.body.dataset.action=id;el('loadNote').hidden=false
+ if(id==='start')el(id).disabled=true
+}
+window.loadFailed=()=>{
+ if(window.townReady)return
+ el('loadNote').hidden=false;el('loadNote').textContent='加载未完成，请检查网络或 WebGL 支持。'
+ el('start').disabled=false;el('start').textContent='重新加载';el('start').onclick=()=>location.reload()
+}
+window.addEventListener('error',e=>{if(e.message&&!window.townReady)loadFailed()})
+})()
+</script><script defer src="zhoupu-v5.js" onerror="loadFailed()"></script></html>
