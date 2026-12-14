@@ -468,8 +468,12 @@ let playing=false,started=false,kills=0,total=0,keys={},yaw=-1.4,pitch=.04,vy=0,
 C.position.set(-4,2.5,1)
 for(let i=0;i<4;i++)drone()
 if(typeof Image!=='undefined'){
-let facadeArt=new T.TextureLoader().load('wall.jpg',t=>{t.anisotropy=8;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;R.shadowMap.needsUpdate=true})
-facadeArt.colorSpace=T.SRGBColorSpace;towers.material.map=facadeArt}
+new T.TextureLoader().load('wall.jpg',t=>{
+ t.anisotropy=8;t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true
+ towers.material.map=t
+ if(towers.localBatch)towers.localBatch.material.map=t
+ R.shadowMap.needsUpdate=true
+},undefined,()=>{/* Keep the built-in facade on slow or unavailable networks. */})}
 const trim=batch(42000,null),roof=batch(1800,null)
 let wedge=new T.Shape()
 wedge.moveTo(-.5,0);wedge.lineTo(0,1);wedge.lineTo(.5,0);wedge.closePath()
