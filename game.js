@@ -297,24 +297,7 @@ let orange=0xff5615,dark=0x16243a,metal=0xb2c4d6,glow=0x6dffff
 function detail(parent,x,y,z,w,h,d,col,geo=rounded){
 let o=new T.Mesh(geo,col===glow||col===0xff3211?new T.MeshBasicMaterial({color:col}):new T.MeshStandardMaterial({color:col,roughness:.55,metalness:.22}));parent.add(o);o.position.set(x,y,z);o.scale.set(w,h,d);return o}
 let drones=[]
-function drone(){
-let o=new T.Group();S.add(o);drones.push(o);o.userData.blades=[]
-detail(o,0,0,0,1.65,.79,1.15,dark)
-detail(o,0,.4,0,1.39,.2,1,orange)
-detail(o,0,0,.6,1.1,.46,.14,0x0c101b)
-detail(o,0,0,.69,.75,.17,.04,0xff3211)
-for(let a of [-1,1]){
-detail(o,a*.78,.07,0,.4,.85,1.29,orange)
-detail(o,a*.7,-.55,0,.15,.49,.25,dark).rotation.z=a*.35
-for(let b of [-1,1]){
-detail(o,a*1.28,.18,b*.68,1.38,.19,.24,metal).rotation.y=-a*b*.5
-let x=a*1.87,z=b*.99
-detail(o,x,.24,z,1,1,1,dark,new T.TorusGeometry(.69,.115,6,20)).rotation.x=Math.PI/2
-detail(o,x,.16,z,1,1,1,glow,new T.TorusGeometry(.69,.035,5,20)).rotation.x=Math.PI/2
-detail(o,x,.29,z,.32,.48,.32,orange)
-o.userData.blades.push(detail(o,x,.55,z,1.52,.05,.14,dark))
-}}
-return o}
+function drone(){let o=new T.Group();S.add(o);drones.push(o)}
 let gun=new T.Group();C.add(gun);gun.position.set(.32,-.32,-.59);gun.rotation.y=.13;gun.scale.setScalar(.54)
 detail(gun,0,0,0,.29,.27,.64,dark);detail(gun,0,.02,-.36,.24,.2,.55,metal)
 for(let i=0;i<5;i++)detail(gun,0,.02,-.23-.08*i,.265,.23,.044,i%2?glow:dark)
@@ -326,13 +309,8 @@ let particles=[],sparks=Array.from({length:220},()=>{let m=detail(S,0,0,0,1,1,1,
 function burst(p,col,n=12){
 for(let j=0;j<n;j++){let m=sparks[si++%sparks.length];m.visible=true;m.position.copy(p);m.material.color.set(j%3?col:0xffbf18);m.scale.setScalar(.07+Math.random()*.42);m.v=new V(Math.random()-.5,Math.random()*.82,Math.random()-.5).multiplyScalar(16);m.life=.36+Math.random()*.56}}
 let playing=false,started=false,kills=0,total=0,keys={},yaw=-1.4,pitch=.04,vy=0,shot=0,holding=false,sound=true,ac,nearby=[],stick=[0,0],clock=0
-function beep(f){
-if(!sound||!ac)return
-let o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.type='sawtooth';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(32,ac.currentTime+.17);g.gain.value=.075;g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.2);o.start();o.stop(ac.currentTime+.22)}
-function spawn(o,a=yaw+(Math.random()-.5)*1.9,r=10+Math.random()*18){
-o.userData.base=new V(C.position.x-Math.sin(a)*r,5+Math.random()*5,C.position.z-Math.cos(a)*r);o.position.copy(o.userData.base)}
 C.position.set(-4,2.5,1)
-for(let i=0;i<4;i++){let d=drone();spawn(d,yaw+[.46,-.15,.08,-.58][i],[8,26,41,21][i]);if(!i)d.userData.base.y=4.1}
+for(let i=0;i<4;i++)drone()
 const trim=batch(42000,null),roof=batch(1800,null)
 let wedge=new T.Shape()
 wedge.moveTo(-.5,0);wedge.lineTo(0,1);wedge.lineTo(.5,0);wedge.closePath()
@@ -443,8 +421,212 @@ for(let m of [blocks,towers]){let b=m.localBatch;b.instanceMatrix.needsUpdate=tr
 refresh()
 let ray=new T.Raycaster(),zero=new T.Vector2(),point=new V(),hide=new T.Matrix4().makeScale(0,0,0)
 function removePart(p){if(!p.alive)return;p.alive=false;p.m.setMatrixAt(p.i,hide);p.m.instanceMatrix.needsUpdate=true;burst(p.pos,p.col,8)}
+let bus,noiseBuffer,beat=0,foot=0,beatNo=0
+function enableAudio(){
+ if(!sound)return
+ try{
+ if(!ac){
+ ac=new (window.AudioContext||window.webkitAudioContext)()
+ bus=ac.createGain();bus.gain.value=.65
+ let limit=ac.createDynamicsCompressor();bus.connect(limit);limit.connect(ac.destination)
+ noiseBuffer=ac.createBuffer(1,ac.sampleRate,ac.sampleRate)
+ let a=noiseBuffer.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
+ }
+ bus.gain.value=.65
+ ac.resume().then(()=>{if(sound){tone(440,660,.17,.19);tone(880,1100,.23,.12,'sine',.11)}}).catch(audioError)
+ }catch(e){audioError()}
+}
+function audioError(){$('audio').textContent='音频未启用 · 重试';sound=false}
+function tone(f,end,len,vol,type='sine',delay=0){
+ if(!sound||!bus||ac.state==='suspended')return
+ let t=ac.currentTime+delay,g=ac.createGain(),o
+ if(type==='noise'){
+ o=ac.createBufferSource();o.buffer=noiseBuffer
+ let fl=ac.createBiquadFilter();fl.type='lowpass';fl.frequency.setValueAtTime(f,t);fl.frequency.exponentialRampToValueAtTime(end,t+len)
+ o.connect(fl);fl.connect(g)
+ }else{
+ o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+len);o.connect(g)}
+ g.connect(bus);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+len)
+ o.start(t);o.stop(t+len+.01)
+}
+function boom(v=1){tone(152,26,.42,.65*v);tone(2900,80,.57,.63*v,'noise')}
+function soundtrack(dt){
+ beat-=dt;foot-=dt
+ if(beat<=0){
+ let n=beatNo++%16;beat=free?.39:.275
+ let base=[110,130.81,98,146.83][n>>2]
+ if(!(n%4))tone(base,base,.88,.09,'triangle')
+ if(n%2===0)tone(115,38,.14,free?.04:.16)
+ if(n%4===2)tone(3500,750,.12,.065,'noise')
+ if([0,3,6,9,10,14].includes(n))tone(base*4,base*4,.33,.06)
+ }
+ if(foot<0&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD||stick[0]||stick[1])&&C.position.y<heightAt(C.position.x,C.position.z)+2.26){
+ foot=.265;tone(670,130,.14,.22,'noise');tone(130,70,.1,.12)}
+}
+let free=false,wave=0,hp=100,maxHP=100,points=0,combo=0,comboTime=0,charge=0,down=0,goal=0,ended=false,choosing=false,damage=1,rate=.15,shake=0,red=0,marker=0,stun=0,hitStop=0,respawn=0,notice=0
+const names=['小上海灯笼怪','咸塘港飞鱼','四色墨团','咸塘龙舟'],colors=[0xff552e,0x22edee,0xfd56c2,0xffbe23]
+const ball=new T.SphereGeometry(.5,20,12),ringGeo=new T.TorusGeometry(.5,.036,8,40)
+function sculpt(o,k){
+ let a=new T.Group();o.add(a)
+ function bit(x,y,z,w,h,d,c,geo=rounded){return detail(a,x,y,z,w,h,d,c,geo)}
+ function orb(x,y,z,w,h,d,c){return bit(x,y,z,w,h,d,c,ball)}
+ let c=colors[k],gold=0xffbe30
+ if(k===0){
+ orb(0,0,0,2.25,2,2,c)
+ for(let j=0;j<8;j++){let t=j*Math.PI/4;bit(0,0,0,2.28,2.05,1,gold,ringGeo).rotation.y=t}
+ for(let j of [-1,1])bit(0,j*.96,0,.9,.22,.9,gold)
+ for(let j=-1;j<=1;j++)bit(j*.18,-1.37,0,.09,.7,.09,c)
+ }else if(k===1){
+ orb(0,0,0,1.7,1.58,3,0x128fba)
+ for(let j of [-1,1]){
+ bit(j*1.13,0,-.17,1.6,.21,1.1,c,new T.OctahedronGeometry(.65)).rotation.z=j*.3
+ bit(0,j*.47,-1.58,.35,1,.62,c).rotation.x=-j*.56}
+ bit(0,.8,-.23,.16,.76,.77,c).rotation.x=-.42
+ }else if(k===2){
+ orb(0,0,0,2,1.87,2,0x371d54)
+ for(let j=0;j<4;j++){
+ let t=j*1.57;orb(Math.cos(t)*1.1,Math.sin(t)*1.1,0,.85,.85,.96,[0x1cecff,c,gold,0x30283a][j])}
+ for(let j=-2;j<3;j++)orb(j*.32,-.84,0,.3,.6+.58*Math.abs(Math.sin(j+1)),.4,c)
+ }else{
+ orb(0,0,-.5,2.4,1.9,4,0xb53420)
+ bit(0,-.45,.99,1.9,.62,1.8,gold)
+ for(let j of [-1,1]){
+ bit(j*.66,1.08,-.3,.2,1.36,.25,gold).rotation.z=-j*.44
+ bit(j*.92,.42,.76,1.07,.19,.54,gold).rotation.z=j*.43
+ for(let h=0;h<4;h++)bit(j*1.36,-.26,-h*.64,1.38,.15,.28,gold).rotation.z=j*.56}
+ for(let h=0;h<4;h++)orb(0,.46,-1.6-h*.76,1.3-h*.2,1.3-h*.2,1.3,gold)
+ }
+ for(let j of [-1,1]){
+ let z=k===3?1.49:k===1?1.37:1
+orb(j*.36,.17,z,.56,.52,.43,dark);orb(j*.36,.18,z+.2,.24,.23,.14,glow)
+if(k===3){
+ bit(j*.43,.46,1.63,.86,.14,.21,gold).rotation.z=j*.3
+ orb(j*.45,-.31,1.88,.21,.12,.09,dark)
+ bit(j*.85,-.68,1.68,.12,.52,.14,0xfff4d9).rotation.z=j*.3
+ bit(j*.86,1.17,-.2,.57,.15,.18,gold).rotation.z=j*.38
+ bit(j*1.37,-.23,1.58,1.07,.05,.06,gold).rotation.z=j*.12
+}}
+ return a
+}
+const bolts=[],blast=detail(S,0,0,0,1,1,1,glow,ringGeo)
+blast.visible=false
+function prepare(o){
+ o.clear()
+ let u=o.userData={models:names.map((_,i)=>sculpt(o,i)),base:new V(),active:false}
+ u.hpLine=detail(o,0,1.96,0,2,.1,.12,glow)
+ u.warn=detail(o,0,0,1.52,2,2,2,0xff3211,ringGeo)
+ o.visible=false
+}
+for(let o of drones)prepare(o)
+for(let i=0;i<42;i++){
+ let b=detail(S,0,0,0,.66,.66,.66,0xff3211,ball);b.visible=false;b.v=new V();bolts.push(b)
+ let ring=detail(b,0,0,0,1.65,1.65,1.65,glow,ringGeo)
+}
+const viewRay=new T.Ray(),vec=new V()
+function obstruct(a,b){
+ let len=a.distanceTo(b);viewRay.set(a,vec.subVectors(b,a).normalize())
+ for(let g of nearby){
+ if(!g.alive||Math.abs(g.x-a.x)>len+g.r||Math.abs(g.z-a.z)>len+g.r)continue
+ for(let p of g.parts)if(p.alive&&viewRay.intersectBox(p.box,tmp)&&tmp.distanceTo(a)<len-.05)return true}
+ return false
+}
+const tmp=new V()
+function placeEnemy(o,front=false){
+ let u=o.userData,p=C.position
+ for(let j=0;j<28;j++){
+ let angle=yaw+(Math.random()-.5)*(front?1.28:5.9),r=10+Math.random()*15
+ u.base.set(p.x-r*Math.sin(angle),p.y+1.8+Math.random()*4,p.z-r*Math.cos(angle))
+ if(!obstruct(p,u.base)&&!drones.some(q=>q!==o&&q.visible&&q.position.distanceTo(u.base)<4))break
+ if(j===27)u.base.copy(p).add(new V(0,6,-2))
+ }
+ o.position.copy(u.base);u.timer=2+Math.random()*2.4;u.phase=Math.random()*6;u.hidden=0
+}
+function summon(o,front=false){
+ let u=o.userData,k=wave===4&&!free?3:Math.random()<.42?(Math.abs(bank(C.position.x,C.position.z))<32?1:C.position.distanceTo(new V(places[3].x,2,places[3].z))<45?2:0):Math.floor(Math.random()*3)
+ u.kind=k;u.hp=u.max=[2,2,3,32][k];u.radius=k===3?2.8:1.26;u.flash=0
+ u.models.forEach((m,i)=>m.visible=i===k);o.scale.setScalar(k===3?1.95:1);o.visible=true;u.warn.visible=false;u.hpLine.scale.x=2;placeEnemy(o,front)
+}
+function tell(msg,time=2){$('msg').textContent=msg;notice=time}
+function clearField(){for(let o of drones)o.visible=false;for(let b of bolts)b.visible=false}
+function begin(){
+ clearField();down=0;goal=free?Infinity:[5,8,11,1][wave-1];respawn=.95
+ let count=free?3:wave===4?1:wave+1
+ for(let i=0;i<count;i++)summon(drones[i],i===0)
+ tell(free?'自由探索 · 敌人不会反击':wave===4?'首领出现 · 咸塘龙舟':'第 '+wave+' 波 · 躲开红色光球',2.7)
+}
+function feedback(kill){
+ marker=kill?.23:.12;shake=kill?.046:.018;hitStop=kill?.052:.018
+ $('cross').textContent='×';$('cross').style.color=kill?'#ffcf30':'#fff'
+ tone(kill?880:530,kill?1470:720,.12,.25,'triangle')
+}
+function hurt(o,n){
+ let u=o.userData;u.hp-=n;u.flash=.1;feedback(u.hp<=0);burst(o.position,colors[u.kind],u.hp<=0?32:7)
+ u.hpLine.scale.x=Math.max(.01,2*u.hp/u.max)
+ if(u.hp>0)return
+ o.visible=false;boom(.76);kills++;down++;combo=comboTime>0?Math.min(8,combo+1):1;comboTime=3.6
+ points+=100*combo;charge=Math.min(100,charge+20);hp=Math.min(maxHP,hp+3)
+ tell(names[u.kind]+'  +'+100*combo+'　连击 ×'+combo,1.25)
+ if(!free&&down===goal){
+ clearField()
+ if(wave===4){ended=true;pauseGame(true)}
+ else{choosing=true;pauseGame();$('desc').textContent='第 '+wave+' 波完成 · 选一项强化，恢复 25 点生命'}
+ }
+}
+function pulse(){
+ if(!playing)return
+ if(charge<100){tell('再击败 '+Math.ceil((100-charge)/20)+' 个敌人充能',1);return}
+ charge=0;stun=3;boom();blast.position.copy(C.position);blast.position.y-=1.4;blast.rotation.x=-Math.PI/2
+ for(let b of bolts)b.visible=false
+ for(let o of drones)if(o.visible)hurt(o,2)
+ if(playing)tell('潮汐脉冲 · 全场冻结 3 秒')
+}
+function launch(o){
+ let u=o.userData
+ for(let j of (u.kind===3?[-.21,0,.21]:u.kind===2?[-.1,.1]:[0])){
+ let b=bolts.find(b=>!b.visible);if(!b)return
+ b.visible=true;b.position.copy(o.position);b.v.subVectors(C.position,o.position).normalize().applyAxisAngle(new V(0,1,0),j).multiplyScalar(u.kind===1?10:8);b.life=5}
+ tone(640,105,.27,.2,'triangle')
+}
+function combat(dt){
+ soundtrack(dt);stun-=dt;comboTime-=dt;respawn-=dt;red=Math.max(0,red-dt*1.9)
+ if(respawn<=0&&down+drones.filter(o=>o.visible).length<goal){
+ let o=drones.find(o=>!o.visible);if(o)summon(o);respawn=1.05}
+ blast.visible=stun>2.4;if(blast.visible)blast.scale.setScalar((3-stun)*95)
+ for(let o of drones)if(o.visible){
+ let u=o.userData,k=u.kind,p=C.position
+ u.flash=Math.max(0,u.flash-dt)
+ u.models[k].scale.setScalar(1+u.flash*1.25)
+ u.hpLine.material.color.set(stun>0?0x55eeff:colors[k])
+ let t=clock*(k===1?2.4:1.3)+u.phase
+ if(stun<=0){
+ o.position.copy(u.base);o.position.x+=Math.sin(t)*(k===1?3:1.2);o.position.y+=Math.cos(t)*.77;o.position.z+=Math.sin(t*.7)
+ o.lookAt(p);o.rotateZ(.14*Math.sin(t));u.timer-=dt
+ }
+ let hidden=obstruct(o.position,p);u.hidden=hidden?u.hidden+dt:0
+ if(o.position.distanceTo(p)>40||u.hidden>2.1)placeEnemy(o,true)
+ u.warn.visible=!free&&u.timer<.65&&stun<=0
+ if(u.warn.visible&&!u.warned){tone(420,780,.19,.09);u.warned=true}
+ if(!u.warn.visible)u.warned=false
+ if(u.warn.visible)u.warn.scale.setScalar(2.2+u.timer*2)
+ if(!free&&u.timer<=0&&!hidden&&stun<=0){launch(o);u.timer=(k===3?1.45:4.3-wave*.34)+Math.random()*.72}
+ }
+ for(let b of bolts)if(b.visible){
+ let prev=b.position.clone();b.position.addScaledVector(b.v,dt);b.life-=dt;b.lookAt(C.position)
+ if(b.life<0||obstruct(prev,b.position)){b.visible=false;continue}
+ if(b.position.distanceTo(C.position)<1){
+ b.visible=false;if(red>.3)continue
+ hp=Math.max(0,hp-12);comboTime=0;shake=.054;red=1;tone(240,46,.35,.47,'sawtooth')
+ if(hp<=0){ended=true;pauseGame();break}
+ }}
+ $('danger').style.opacity=red
+ $('life').textContent='生命 '+hp+' / '+maxHP+'　•　'+points+' 分'
+ $('pulse').textContent='潮汐 '+(charge===100?'就绪':charge+'%')+' [E]'
+ $('pulse').classList.toggle('ready',charge===100)
+ notice-=dt;$('msg').style.opacity=notice>0?1:0
+}
+
 function shoot(){
-shot=.145;beep(490);C.updateMatrixWorld();ray.setFromCamera(zero,C)
+shot=rate;shake=Math.max(.008,shake);tone(215,43,.155,.53);tone(4700,160,.135,.49,'noise');tone(1150,150,.11,.13,'triangle');C.updateMatrixWorld();ray.setFromCamera(zero,C)
 let dir=ray.ray.direction,range=dir.y<0?Math.min(190,-C.position.y/dir.y):190,target,piece
 if(dir.y<0)for(let t=.15;t<range;t+=.18){
 let x=C.position.x+t*dir.x,z=C.position.z+t*dir.z
@@ -455,18 +637,18 @@ let dx=g.x-C.position.x,dz=g.z-C.position.z
 if(Math.abs(dx*dir.z-dz*dir.x)>g.r+1)continue
 for(let p of g.parts)if(p.alive&&ray.ray.intersectBox(p.box,point)){
 let d=point.distanceTo(C.position);if(d<range){range=d;target=g;piece=p}}}
-for(let o of drones){
-let d=ray.ray.intersectSphere(new T.Sphere(o.position,1.45),point)
+for(let o of drones)if(o.visible){
+let d=ray.ray.intersectSphere(new T.Sphere(o.position,o.userData.radius),point)
 if(d&&d.distanceTo(C.position)<range){range=d.distanceTo(C.position);target=o}}
 let hit=ray.ray.at(range,new V())
 if(target){
-$('cross').style.color='#ff622c';beep(120)
-if(target.isGroup){burst(target.position,orange,42);kills++;spawn(target);if(kills===12)pauseGame(true)}
+if(target.isGroup)hurt(target,damage)
 else{
+feedback(false);tone(target.type==='车'?1750:380,80,.195,.33,'noise')
 let g=target;burst(hit,piece.col,18);removePart(piece)
 if(g.sign)g.sign.visible=false
 if(g.type!=='楼'||!g.parts[0].alive||!g.parts.some(p=>p.alive&&p.m===towers)){
-g.parts.forEach(removePart);total++;g.alive=false}
+boom();shake=.04;g.parts.forEach(removePart);total++;g.alive=false}
 else if(piece.m===towers){
 for(let q of g.parts)if(q.alive&&q.pos.y>piece.pos.y){
 q.pos.y-=3.6;q.box.translate(new V(0,-3.6,0))
@@ -476,25 +658,42 @@ refresh(true)
 else if(range<190){hit.y=heightAt(hit.x,hit.z);if(Math.abs(bank(hit.x,hit.z))<5.8&&Math.abs(lateral(hit.x,hit.z))>6.5){burst(hit,0x87ceeb);return}burst(hit,0x454453);let mark=detail(S,hit.x,hit.y+.025,hit.z,2.5,.04,2.5,0x242432,new T.CylinderGeometry(.5,.5,1,9));particles.push(mark);if(particles.length>120){let m=particles.shift();S.remove(m);m.geometry.dispose();m.material.dispose()}}
 }
 function pauseGame(win=false){
-playing=false;holding=false;keys={};stick=[0,0];document.exitPointerLock?.();$('menu').style.display='flex';$('hud').style.display='none';$('reset').hidden=false;$('start').textContent=win?'继续探索':'继续游戏';$('desc').textContent=(win?'挑战完成！':'已暂停')+'　击落 '+kills+' 架　拆毁 '+total+' 件'}
-$('start').onclick=()=>{
-started=playing=true;$('menu').style.display='none';$('hud').style.display='block'
-if(!ac&&window.AudioContext)ac=new AudioContext();ac?.resume()
+playing=false;holding=false;keys={};stick=[0,0];if(document.pointerLockElement)document.exitPointerLock()
+$('menu').style.display='flex';$('hud').style.display='none';$('reset').hidden=false
+$('mode').hidden=true;$('place').hidden=choosing||ended;$('perks').hidden=!choosing
+$('start').hidden=choosing||ended;$('start').textContent='继续游戏'
+$('desc').textContent=(win?'巡防成功！':ended?'巡防失败':'已暂停')+'　击败 '+kills+' 个　得分 '+points+'　拆毁 '+total+' 件'
+if(ended){tone(win?520:260,win?1040:65,.68,.38);$('reset').textContent='再来一局'}
+}
+function resumeGame(){
+enableAudio()
+let fresh=!started;started=playing=true;$('menu').style.display='none';$('hud').style.display='block'
+if(fresh){free=$('mode').value==='free';wave=1;begin()}
 if(matchMedia('(pointer:fine)').matches)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
+$('start').onclick=resumeGame
 $('reset').onclick=()=>location.reload()
-$('audio').onclick=()=>{$('audio').textContent='声音　'+((sound=!sound)?'开':'关')}
+$('audio').onclick=()=>{sound=!sound;$('audio').textContent='声音　'+(sound?'开':'关');if(sound)enableAudio();else if(bus)bus.gain.value=0}
+$('pulse').onclick=pulse
+$('perks').onclick=e=>{
+if(!choosing||!e.target.dataset.buff)return
+let buff=e.target.dataset.buff
+if(buff==='power')damage++
+if(buff==='speed')rate*=.72
+if(buff==='hp'){maxHP+=50;hp+=50}
+hp=Math.min(maxHP,hp+25);wave++;choosing=false;begin();resumeGame()}
+$('mode').onchange=()=>{$('desc').textContent=$('mode').value==='free'?'自由探索周浦，怪物不会反击。':'守住三波怪物，击败咸塘龙舟。每波结束可选强化。'}
 $('pause').onclick=()=>pauseGame()
-onkeydown=e=>{keys[e.code]=true;if(playing&&['KeyP','Escape'].includes(e.code))pauseGame()}
+onkeydown=e=>{keys[e.code]=true;if(e.code==='KeyE'&&!e.repeat)pulse();if(e.code==='KeyM'&&!e.repeat)$('audio').click();if(playing&&['KeyP','Escape'].includes(e.code))pauseGame()}
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{if(playing)pauseGame()}
 document.onpointerlockchange=()=>{if(playing&&!document.pointerLockElement)pauseGame()}
 let touch,tx,ty
 function aim(x,y){yaw-=x;pitch=Math.max(-1.32,Math.min(1.35,pitch-y))}
-canvas.onpointerdown=e=>{if(!playing)return;if(e.pointerType==='touch'){touch=e.pointerId;tx=e.clientX;ty=e.clientY}else holding=true}
+canvas.onpointerdown=e=>{if(!playing)return;if(sound&&ac?.state==='suspended')ac.resume();if(e.pointerType==='touch'){touch=e.pointerId;tx=e.clientX;ty=e.clientY}else{holding=true;if(shot<=0)shoot()}}
 onpointermove=e=>{if(!playing)return;if(e.pointerType==='mouse')aim(e.movementX*.0025,e.movementY*.0025);else if(e.pointerId===touch){aim((e.clientX-tx)*.005,(e.clientY-ty)*.005);tx=e.clientX;ty=e.clientY}}
 onpointerup=e=>{if(e.pointerType==='mouse')holding=false;if(touch===e.pointerId)touch=null}
-$('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);holding=true}
+$('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);holding=true;if(playing&&shot<=0)shoot()}
 $('fire').onlostpointercapture=()=>holding=false
 $('pad').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId)}
 $('pad').onpointermove=e=>{let b=e.target.getBoundingClientRect();if(e.target.hasPointerCapture(e.pointerId))stick=[(e.clientX-b.x-44)/33,(e.clientY-b.y-44)/33]}
@@ -521,28 +720,26 @@ if(s.n&&d<min){street=s.n;min=d}
 c.strokeStyle='#667289';c.lineWidth=s.w;c.beginPath();c.moveTo(s.a,s.b);c.lineTo(s.a+s.dx,s.b+s.dz);c.stroke()}
 c.strokeStyle='#fff0ad';c.lineWidth=8;c.beginPath();c.moveTo(286,119);c.lineTo(306,114);c.stroke()
 if(Math.abs(span(x,z))<20&&Math.abs(lateral(x,z))<7)street='祝家港路 · 咸塘港'
-for(let o of drones){c.fillStyle='#ff482a';c.beginPath();c.arc(o.position.x,o.position.z,4,0,7);c.fill()}
+for(let o of drones)if(o.visible){c.fillStyle='#ff482a';c.beginPath();c.arc(o.position.x,o.position.z,4,0,7);c.fill()}
 for(let p of places){
 let d=Math.hypot(x-p.x,z-p.z)
 if(d<22)street=p.name
 if(d<85){c.fillStyle='#ffdc44';c.fillRect(p.x-3,p.z-3,6,6);c.font='bold 10px sans-serif';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#172138';c.strokeText(p.name,p.x,p.z-7);c.fillText(p.name,p.x,p.z-7)}}
 c.restore();c.save();c.translate(150,150);c.rotate(-yaw);c.fillStyle='#ffda35';c.beginPath();c.moveTo(0,-18);c.lineTo(12,12);c.lineTo(0,6);c.lineTo(-12,12);c.fill();c.restore()
-$('street').textContent=street;$('stat').innerHTML='击落 <b>'+kills+(kills<12?' / 12':'')+'</b>　拆毁 <b>'+total+'</b>'
+$('street').textContent=street;$('stat').innerHTML=free?'自由探索　击败 '+kills+'　拆毁 '+total:wave===4?'咸塘龙舟　<b>'+drones[0].userData.hp+' / 32</b>':'第 <b>'+wave+'</b> 波　击败 <b>'+down+' / '+goal+'</b>'
 }
 let last=0,next=0
 function frame(ms){
 let dt=Math.min(.05,(ms-last)/1000);last=ms
 if(playing||!started){
-clock+=dt
+if(hitStop>0){hitStop-=dt;dt*=.12}clock+=dt
 if(playing){move(dt);if(ms>next){radar();next=ms+180}}
 C.rotation.set(playing?pitch:.13,yaw,0,'YXZ');sky.position.copy(C.position)
-drones.forEach((o,i)=>{
-let p=o.userData.base;if(p.distanceTo(C.position)>55)spawn(o)
-o.position.copy(p);o.position.y+=.48*Math.sin(clock*2+i);o.position.z+=Math.sin(clock*.82+i)*(playing?2:.43);o.lookAt(C.position);o.rotateZ(.12*Math.sin(clock+i));o.userData.blades.forEach(b=>b.rotation.y+=dt*27)
-})
-shot-=dt;if(playing&&holding&&shot<=0)shoot()
-if(shot<.055)$('cross').style.color='white'
-gun.visible=playing;flash.visible=shot>.09;gun.position.z=-.59+Math.max(0,shot)*.65
+if(playing){combat(dt);shot-=dt;if(playing&&holding&&shot<=0)shoot()}
+marker-=dt;if(marker<=0){$('cross').textContent='+';$('cross').style.color='white'}
+shake*=Math.exp(-dt*19);C.rotation.x+=shake*Math.sin(clock*126);C.rotation.z=shake*Math.cos(clock*141)*.51
+gun.visible=playing;flash.visible=shot>rate-.05;let kick=Math.max(0,shot/rate)
+gun.position.z=-.59+kick*kick*.115;gun.rotation.x=kick*kick*.17
 for(let m of sparks)if(m.visible){m.life-=dt;m.v.y-=23*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*6;m.rotation.z+=dt*4;if(m.life<0||m.position.y<0)m.visible=false}
 ripple.value=clock;district.visible=Math.hypot(C.position.x-296,C.position.z-110)<300
 R.render(S,C)}
@@ -554,7 +751,7 @@ let p=places[index]
 C.position.set(p?p.x:-4,2.2,p?p.z:1)
 yaw=p?Math.atan2(-p.u,-p.v):-1.4;pitch=p ? .15 : .04;vy=0
 if(index===8){C.position.set(317,2.26,111);yaw=1.826;pitch=.035}
-drones.forEach((o,i)=>spawn(o,yaw+[.48,-.49,-.27,.29][i],12+i*4))
+if(started){for(let b of bolts)b.visible=false;for(let o of drones)if(o.visible)placeEnemy(o,true)}
 refresh(true);radar();next=0
 }
 $('place').onchange=e=>{travel(Number(e.target.value));$('desc').textContent=e.target.selectedIndex?'已选择 '+(places[Number(e.target.value)]?.name||'祝家港路 · 咸塘港')+' · 暂停可切换地点':'从周浦站出发，自由探索街区。'}
