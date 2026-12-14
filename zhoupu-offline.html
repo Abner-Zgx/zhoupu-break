@@ -77,22 +77,28 @@ let floor=new T.Mesh(new T.PlaneGeometry(W,H),new T.MeshBasicMaterial({map:surfa
 const cube=new T.BoxGeometry(),obj=new T.Object3D(),color=new T.Color()
 function batch(max,map){let m=new T.InstancedMesh(cube,new T.MeshLambertMaterial({map}),max);m.count=0;m.frustumCulled=false;S.add(m);return m}
 let blocks=batch(120000,null),towers=batch(85000,tex(256,64,c=>{
-c.fillStyle='#e9e5eb';c.fillRect(0,0,256,64)
-for(let i=0;i<8;i++){c.fillStyle=i%3?'#354567':'#ffdd92';c.fillRect(i*32+3,10,26,39);c.fillStyle='#7185a1';c.fillRect(i*32+3,10,26,6)}
-c.fillStyle='#786e85';c.fillRect(0,58,256,6)
+c.fillStyle='#fffaf2';c.fillRect(0,0,256,64)
+for(let i=0;i<4;i++){
+let x=i*64+12
+c.fillStyle='#ae9f96';c.fillRect(x-2,9,44,38)
+c.fillStyle='#fefefe';c.fillRect(x,11,40,36)
+for(let j=0;j<3;j++){c.fillStyle=(i+j)%5?'#406084':'#ffcc88';c.fillRect(x+2+j*13,13,11,31);c.fillStyle='#243750';c.fillRect(x+2+j*13,13,11,6)}
+c.fillStyle='#b7ada4';c.fillRect(x-3,47,46,3)}
+c.fillStyle='#e2dcd5';c.fillRect(0,61,256,3)
 })),groups=[],cars=[],trees=[],signs=[]
 function group(x,z,r,type){let g={x,z,r,type,parts:[],alive:true};groups.push(g);return g}
 function part(g,x,y,z,w,h,d,col,m=blocks,ang=0){
 let i=m.count++;obj.position.set(g.x+x,y,g.z+z);obj.scale.set(w,h,d);obj.rotation.set(0,ang,0);obj.updateMatrix();m.setMatrixAt(i,obj.matrix);m.setColorAt(i,color.set(col))
 let box=new T.Box3().setFromCenterAndSize(obj.position,obj.scale)
 g.parts.push({i,m,box,pos:obj.position.clone(),col,alive:true})}
-function tower(x,z,w,d,num,mall=false){
+function tower(x,z,w,d,num,mall=false,style=-1){
 let g=group(x,z,Math.hypot(w,d)/2,'楼')
-let tint=pick([0x9caec9,0xd3ac9b,0x8996bc,0xe9caca,0xa9a7be])
+g.spec={w,d,num,style,mall};let tint=pick([0x9caec9,0xd3ac9b,0x8996bc,0xe9caca,0xa9a7be])
+if(style>=0)tint=[0xe4ceb5,0xe2c9ab,0xf1d2a8,0xdcc7b2,0xd6b799,0xe4bea8,0xefdcc0,0xe6cdb9][style]
 for(let i=0;i<num;i++)part(g,0,1.8+i*3.6,0,w,3.6,d,mall?0xffdbc3:tint,towers)
 part(g,0,num*3.6+.32,0,w+.6,.65,d+.6,0x414a62)
-part(g,0,num*3.6+1.45,0,w*.36,2,d*.42,0x718097)
-part(g,0,3,0,w+.4,.68,d+.4,pick([0xff6644,0x43efe5,0xffc532]))
+if(num>7||mall)part(g,0,num*3.6+1.45,0,w*.36,2,d*.42,0x718097)
+part(g,0,3,0,w+.4,.68,d+.4,pick([0x785144,0x49576a,0x937258]))
 return g}
 function label(g,str,x,y,z,width,bg,rot=-Math.PI/2){
 let m=new T.Mesh(new T.PlaneGeometry(width,width*.24),new T.MeshBasicMaterial({map:tex(768,184,c=>{c.fillStyle=bg;c.fillRect(0,0,768,184);c.fillStyle='white';c.textAlign='center';c.font='900 106px sans-serif';c.fillText(str,384,130,730)}),side:T.DoubleSide}))
@@ -127,6 +133,12 @@ let g=group(x,z,2.8,'车'),col=pick([0xff5023,0xffb51d,0x18c6db,0xecebea])
 function piece(a,y,b,w,h,d,c){part(g,a*Math.cos(ang)+b*Math.sin(ang),y,b*Math.cos(ang)-a*Math.sin(ang),w,h,d,c,blocks,ang)}
 piece(0,.76,0,4.6,1,2,col);piece(0,1.49,0,2.65,.72,1.88,0x203451);piece(0,1.9,0,2.75,.14,1.91,col)
 for(let a of [-1.5,1.5])for(let b of [-1,1])piece(a,.46,b,.85,.87,.32,0x171b29)
+for(let b of [-.98,.98]){
+piece(0,1.49,b,.13,.72,.06,col);piece(1.27,1.49,b,.11,.72,.06,col)
+piece(-1.12,1.3,b*1.16,.34,.15,.28,col)}
+piece(-2.32,.63,0,.07,.24,1.1,0x1b2633)
+piece(2.32,.7,0,.055,.22,.62,0x3564af)
+for(let b of [-.68,.68])piece(2.32,.98,b,.08,.22,.51,0xcc1924)
 for(let b of [-.67,.67])piece(-2.31,.94,b,.09,.3,.47,0xfff9bb)}
 function tree(x,z){let g=group(x,z,1.3,'树');part(g,0,2,0,.5,4,.5,0x734147);part(g,0,4,0,3,2.8,3,pick([0x27958a,0x247975,0xe56942]));part(g,0,5.6,0,2,1.3,2,0x429180)}
 car(14,4,-.02);car(29,-9,.15)
@@ -151,21 +163,45 @@ if(ok)tower(x,z,11+rand()*6,10+rand()*7,2+Math.floor(rand()**2*9))
 for(let {x,z,u,v,name,bg,h,i} of places){
 let shop=i===3,rot=Math.atan2(-u,-v)
 let at=(a,b)=>[x+a*u+b*v,z+a*v-b*u]
-let [gx,gz]=at(12,0),gate=group(gx,gz,9,'门')
+if(!shop){
+let [gx,gz]=at(12,0),gate=group(gx,gz,23,'门')
 for(let side of [-1,1]){
 part(gate,side*7*v,2.6,-side*7*u,1.4,5.2,1.4,0xffdbad)
 part(gate,side*7*v,5.4,-side*7*u,1.75,.4,1.75,bg)
-if(!shop){tree(...at(16,side*10));tree(...at(23,side*10))}
+if(!shop){
+tree(...at(16,side*10));tree(...at(23,side*10))
+function post(t,y,w,h,d,c){part(gate,side*t*v,y,-side*t*u,u?d:w,h,u?w:d,c)}
+post(7,.52,1.87,1.04,1.85,0x494853)
+post(7,3.1,1.63,.19,1.66,0xdab375)
+post(7,5.77,.96,.47,.96,0xffeaab)
+for(let k=0;k<26;k++)post(8+k*.55,1.2,.083,2.36,.11,0x253947)
+for(let y of [.38,2.16])post(15,y,14.6,.11,.14,0x303940)
+post(15,.22,14.6,.44,.56,0x928983)
+}
 }
 part(gate,0,5,0,u?1.4:15,2.9,u?15:1.4,bg)
 label(gate,name,gx-u*.72,5,gz-v*.72,12,bg,rot)
+}
 if(shop){
-let g=tower(...at(22,0),13,21,h)
-for(let j=-2;j<=2;j++)part(g,-6.7,1.4,j*3,1,2.8,2.6,['#099bd7','#e01983','#ffdc22','#202433','#fff'][j+2])
+let g=tower(...at(22,0),13,21,h,false,3)
+for(let k=-4;k<=4;k++){
+part(g,-6.56,1.42,k*2.22,.12,2.8,2.14,0x284461)
+part(g,-6.7,1.42,k*2.22+1.07,.19,2.8,.1,0xccc5bd)}
+part(g,-7.25,3.19,0,1.6,.22,20.5,0x973822)
+label(g,'荣 浦 印 务',g.x-6.65,4.7,g.z,12,'#ab3926')
+for(let j=-2;j<=2;j++)part(g,-6.7,2.85,j*3,.5,.22,3,['#099bd7','#e01983','#ffdc22','#202433','#fff'][j+2])
 }else{
-for(let side of [-1,1])for(let row=0;row<2;row++){
-let g=tower(...at(24+row*20,side*17),u?13:16,u?16:13,h+row*(i===4?0:2))
-part(g,0,h*3.6-.5,0,u?14:17,1,u?17:14,bg)
+let layouts=[
+[[23,-16,18],[25,16,21],[46,-16,21],[46,16,18]],
+[[23,-16,6],[23,16,6],[45,-15,16],[43,16,18]],
+[[24,-16,6],[25,16,6],[45,-15,11],[44,15,6]],[],
+[[23,-17,5],[23,17,5],[43,-17,5],[43,17,5]],
+[[23,-17,6],[25,16,6],[45,-17,6],[45,16,6]],
+[[23,-16,6],[27,16,6],[45,-16,6]],
+[[25,-16,6],[22,16,6],[45,16,6],[45,-16,6]]]
+for(let [a,b,f] of layouts[i]){
+let width=f>7?14:18
+tower(...at(a,b),width,11,f,false,i)
 }
 car(...at(31,4),u?0:Math.PI/2)
 }
@@ -193,7 +229,7 @@ detail(o,x,.29,z,.32,.48,.32,orange)
 o.userData.blades.push(detail(o,x,.55,z,1.52,.05,.14,dark))
 }}
 return o}
-let gun=new T.Group();C.add(gun);gun.position.set(.32,-.32,-.59);gun.rotation.y=.13
+let gun=new T.Group();C.add(gun);gun.position.set(.32,-.29,-.59);gun.rotation.y=.13;gun.scale.setScalar(.72)
 detail(gun,0,0,0,.29,.27,.64,dark);detail(gun,0,.02,-.36,.24,.2,.55,metal)
 for(let i=0;i<5;i++)detail(gun,0,.02,-.23-.08*i,.265,.23,.044,i%2?glow:dark)
 detail(gun,0,.12,.07,.275,.092,.39,orange);detail(gun,0,.174,.08,.15,.025,.24,dark)
@@ -211,14 +247,86 @@ function spawn(o,a=yaw+(Math.random()-.5)*1.9,r=10+Math.random()*18){
 o.userData.base=new V(C.position.x-Math.sin(a)*r,5+Math.random()*5,C.position.z-Math.cos(a)*r);o.position.copy(o.userData.base)}
 C.position.set(-4,2.5,1)
 for(let i=0;i<4;i++){let d=drone();spawn(d,yaw+[.46,-.15,.08,-.58][i],[8,26,41,21][i]);if(!i)d.userData.base.y=4.1}
+const trim=batch(42000,null),roof=batch(1800,null)
+let wedge=new T.Shape()
+wedge.moveTo(-.5,0);wedge.lineTo(0,1);wedge.lineTo(.5,0);wedge.closePath()
+roof.geometry=new T.ExtrudeGeometry(wedge,{depth:1,bevelEnabled:false}).translate(0,0,-.5).rotateY(Math.PI/2)
+function facade(g){
+const {w,d,num,style,mall}=g.spec
+let range=Math.hypot(g.x-C.position.x,g.z-C.position.z)
+if(range>145)return
+let fine=range<55,mid=range<90,low=num<=7&&!mall&&style!==3
+let stone=0xe5d8c4,rail=0x3a4956,glass=0x426985,base=style===4?0x904934:0x686161
+function add(x,y,z,a,b,c,col,m=trim){
+if(m.count>=m.instanceMatrix.count)return
+obj.position.set(g.x+x,y,g.z+z);obj.rotation.set(0,0,0);obj.scale.set(a,b,c);obj.updateMatrix()
+m.setMatrixAt(m.count,obj.matrix);m.setColorAt(m.count++,color.set(col))}
+let floors=g.parts.filter(p=>p.alive&&p.m===towers),top=3.6*floors.length
+if(g.parts[num].alive){
+if(low){
+add(0,top+.62,0,w+.95,2.35,d+1,[0x934c40,0x5d6771,0x854b38][Math.abs(style)%3],roof)
+add(0,top+2.95,0,w+1,.2,.24,base)
+if(fine)for(let side of [-1,1])for(let j=1;j<10;j++)add(0,top+.72+j*.233,side*(d+1)*.5*(1-j/10),w+.96,.1,.17,0x703e34)
+}else{
+for(let side of [-1,1]){add(0,top+.83,side*d/2,w+.4,.82,.22,stone);add(side*w/2,top+.83,0,.24,.82,d,stone)}
+add(-w*.22,top+1.55,0,.12,3,.12,rail)}
+}
+if(!mid)return
+for(let q of floors){
+let y=q.pos.y-1.8
+for(let side of [-1,1]){
+let x=side*w*.25
+add(x,y+1.6,d/2+.45,w*.26,3.2,.94,glass)
+add(x,y+.35,d/2+.76,w*.29,.35,1.62,stone)
+add(x,y+1,d/2+1.48,w*.28,1,.13,low?base:glass)
+add(x,y+1.55,d/2+1.48,w*.29,.11,.16,rail)
+for(let edge of [-1,1])add(side*(w/2-.2),y+1.8,edge*d*.49,.54,3.6,.58,low?stone:base)
+for(let k of [-1,1]){
+add(side*(w/2+.12),y+.85,k*d*.25,.33,.18,d*.21,stone)
+add(side*(w/2+.05),y+2.87,k*d*.25,.19,.1,d*.2,stone)}
+if(fine){
+for(let k=-2;k<=2;k++)add(x+k*w*.06,y+2,d/2+.95,.07,2.48,.1,stone)
+for(let j of [-1,1]){
+add(x+j*w*.137,y+1.8,d/2+.8,.15,3.6,1.5,stone)
+add(x,y+.83,j*(d/2+.12),w*.18,.14,.33,stone)}
+add(side*(w/2+.29),y+1.15,0,.62,.7,1.15,0xc2bcb0)
+add(side*(w/2+.62),y+1.15,0,.04,.49,.75,rail)
+add(side*(w/2+.11),y+1.8,-d*.41,.13,3.62,.13,0xbab2aa)
+}}
+add(0,y+1.8,-d/2-.65,w*.19,3.61,1.35,base)
+add(0,y+1.82,-d/2-1.35,w*.12,1.7,.08,glass)}
+for(let side of [-1,1]){
+add(0,1.33,side*(d/2+1.41),2.3,2.7,.15,rail)
+add(0,2.88,side*(d/2+1.42),3.5,.26,2.7,stone)
+for(let j of [-1,1])add(j*.53,1.5,side*(d/2+1.52),.91,1.9,.1,glass)
+for(let j=0;j<3;j++)add(0,.08+j*.15,side*(d/2+1.96-j*.23),3.1,.16,1.3-j*.25,base)
+}
+}
+const foliage=batch(12000,null)
+foliage.geometry=new T.IcosahedronGeometry(.68,0)
+const tires=batch(8000,null)
+tires.geometry=new T.CylinderGeometry(.5,.5,1,12).rotateX(Math.PI/2)
+function props(g){
+for(let p of g.parts){
+let b=p.box.getSize(new V())
+let mesh=g.type==='树'&&b.x>1?foliage:g.type==='车'&&b.z===.32?tires:null
+if(g.type==='车'&&Math.abs(b.z-.32)<.001)mesh=tires
+if(!mesh)continue
+p.alt=true;let j=mesh.count++
+p.m.getMatrixAt(p.i,obj.matrix);mesh.setMatrixAt(j,obj.matrix);mesh.setColorAt(j,color.set(p.col))}
+}
 let lastCenter=new V(9999,0,0)
 for(let m of [blocks,towers]){S.remove(m);m.localBatch=batch(16000,m.material.map)}
 function refresh(force=false){
 if(!force&&lastCenter.distanceTo(C.position)<10)return
 lastCenter.copy(C.position)
 nearby=groups.filter(g=>g.alive&&(g.x-C.position.x)**2+(g.z-C.position.z)**2<270**2)
+trim.count=roof.count=foliage.count=tires.count=0
+nearby.sort((a,b)=>(a.x-C.position.x)**2+(a.z-C.position.z)**2-(b.x-C.position.x)**2-(b.z-C.position.z)**2)
+for(let g of nearby)if(g.spec)facade(g);else if(g.type==="树"||g.type==="车")props(g)
+for(let m of [trim,roof,foliage,tires]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
 for(let m of [blocks,towers])m.localBatch.count=0
-for(let g of nearby)for(let p of g.parts)if(p.alive){
+for(let g of nearby)for(let p of g.parts)if(p.alive&&!p.alt){
 let m=p.m,b=m.localBatch,i=b.count++
 m.getMatrixAt(p.i,obj.matrix);b.setMatrixAt(i,obj.matrix)
 m.getColorAt(p.i,color);b.setColorAt(i,color)}
