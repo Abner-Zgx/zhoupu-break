@@ -893,7 +893,7 @@ function feedback(kill){
 }
 function hurt(o,n){
  if(!inZone())return
- let u=o.userData;u.hp-=n;u.flash=.1;feedback(u.hp<=0);burst(o.position,colors[u.kind],u.hp<=0?32:7)
+ let u=o.userData;u.hp-=n*(blessed?3:1);u.flash=.1;feedback(u.hp<=0);burst(o.position,colors[u.kind],u.hp<=0?32:7)
  u.hpLine.visible=u.kind!==3;u.hpLine.scale.x=Math.max(.01,2*u.hp/u.max)
  if(u.hp>0)return
  o.visible=false;boom(.76);kills++;down++;combo=comboTime>0?Math.min(8,combo+1):1;comboTime=3.6
@@ -919,6 +919,76 @@ function launch(o){
  let b=bolts.find(b=>!b.visible);if(!b)return
  b.visible=true;b.position.copy(o.position);b.v.subVectors(C.position,o.position).normalize().applyAxisAngle(new V(0,1,0),j).multiplyScalar(u.kind===1?10:8);b.life=5}
  tone(640,105,.27,.2,'triangle')
+}
+// 理事长 · 灯笼亮起时可领取一次赐福
+let blessed=false,wards=0,chair=null
+function makeChair(){
+ const o=new T.Group(),ink=0x201937,trim=0xdca956
+ S.add(o)
+ const cone=(y,top,base,h,col)=>detail(o,0,y,0,1,1,1,col,new T.CylinderGeometry(top,base,h,32))
+ cone(1.04,.28,.47,1.48,ink)
+ cone(.32,.47,.47,.045,trim)
+ cone(1.26,.36,.365,.09,trim)
+ detail(o,0,1.95,0,.49,.55,.46,0x121022,ball)
+ cone(2.13,.12,.63,.22,ink)
+ cone(2.02,.63,.63,.033,trim)
+ cone(2.24,.04,.13,.06,trim)
+ for(let s of [-1,1]){
+  detail(o,s*.19,.2,0,.22,.38,.32,ink)
+  detail(o,s*.37,1.41,0,.26,.78,.35,ink).rotation.z=s*.29
+  detail(o,s*.47,1.08,0,.27,.08,.36,trim).rotation.z=s*.29
+  detail(o,s*.1,1.93,.22,.105,.034,.03,glow,ball)
+  detail(o,s*.1,1.58,.28,.04,.46,.04,trim).rotation.z=-s*.47
+ }
+ detail(o,0,1.36,.36,.12,.12,.04,glow).rotation.z=.785
+ detail(o,.57,.98,.15,.04,.3,.04,trim)
+ detail(o,.57,.79,.15,.28,.38,.28,glow,ball)
+ for(let y of [.62,.96])detail(o,.57,y,.15,.21,.045,.21,trim)
+ detail(o,.57,.51,.15,.04,.22,.04,trim)
+ const circle=new T.Mesh(new T.RingGeometry(1.25,1.31,64),new T.MeshBasicMaterial({color:0xc399ff,side:T.DoubleSide}))
+ circle.rotation.x=-Math.PI/2;circle.position.y=.08;o.add(circle)
+ const map=tex(512,156,c=>{
+  c.fillStyle='#201334ed';c.fillRect(6,6,500,144)
+  c.strokeStyle='#e4b973';c.lineWidth=4;c.strokeRect(9,9,494,138)
+  c.textAlign='center';c.fillStyle='#ffdf98';c.font='bold 68px sans-serif';c.fillText('理事长',256,77)
+  c.fillStyle='#eee1ff';c.font='38px sans-serif';c.fillText('靠近获得赐福',256,129)
+ })
+ const label=new T.Sprite(new T.SpriteMaterial({map}));label.scale.set(3.5,1.07,1);o.add(label);o.userData.label=label
+ return o
+}
+function positionChair(){
+ if(blessed)return
+ if(!chair)chair=makeChair()
+ let z=55+Math.random()*40,x=297.36+.236*z+(Math.random()<.5?-3.5:3.5)
+ if(free){
+  for(let a of [.32,-.32,0,1,-1,2,-2,Math.PI]){
+   x=C.position.x-9*Math.sin(yaw+a);z=C.position.z-9*Math.cos(yaw+a)
+   if(clearPosition(x,z))break
+  }
+ }
+ chair.position.set(x,heightAt(x,z)+.06,z)
+ next=0
+}
+function giftHUD(){
+ $('chairGift').hidden=false
+ $('chairGift').textContent='✦ 理事长赐福　伤害 ×3'+(wards?'　护盾 ×'+wards:'')
+}
+function meetChair(){
+ if(!chair||blessed)return
+ let dx=C.position.x-chair.position.x,dz=C.position.z-chair.position.z
+ chair.rotation.y=Math.atan2(dx,dz)
+ chair.userData.label.position.y=3.05+.08*Math.sin(clock*3)
+ if(Math.hypot(dx,dz)>3.6)return
+ blessed=true;wards=5;hp=maxHP;charge=100;chair.visible=false;next=0
+ giftHUD();updateVitals();tell('理事长：「去吧，咸塘的风会护着你。」',3)
+ burst(chair.position.clone().add(new V(0,1.6,0)),0xffd881,28)
+ ;[440,554,659,880].forEach((f,i)=>tone(f,f,.52,.26,'sine',i*.105))
+}
+function updateVitals(){
+ $('life').innerHTML='<span><strong>+ '+hp+'</strong> / '+maxHP+'</span><span>'+points+' 分</span>'
+ $('hpFill').style.width=100*hp/maxHP+'%'
+ $('pulse').style.setProperty('--charge',charge+'%');$('power').textContent='潮汐 '+(charge===100?'就绪':charge+'%')+(matchMedia('(pointer:coarse)').matches?'':' [E]')
+ $('pulse').classList.toggle('ready',charge===100)
 }
 function combat(dt){
  soundtrack(dt);stun-=dt;comboTime-=dt;respawn-=dt;red=Math.max(0,red-dt*1.9)
@@ -949,14 +1019,12 @@ function combat(dt){
  if(b.life<0||obstruct(prev,b.position)){b.visible=false;continue}
  if(b.position.distanceTo(C.position)<1){
  b.visible=false;if(red>.3)continue
+ if(wards>0){wards--;giftHUD();tone(820,480,.24,.32);tell(wards?'护盾抵挡了一次攻击':'护盾已耗尽',.85);continue}
  hp=Math.max(0,hp-12);comboTime=0;shake=.054;red=1;tone(240,46,.35,.47,'sawtooth')
  if(hp<=0){ended=true;pauseGame();break}
  }}
  $('danger').style.opacity=red
- $('life').innerHTML='<span><strong>+ '+hp+'</strong> / '+maxHP+'</span><span>'+points+' 分</span>'
- $('hpFill').style.width=100*hp/maxHP+'%'
- $('pulse').style.setProperty('--charge',charge+'%');$('power').textContent='潮汐 '+(charge===100?'就绪':charge+'%')+(matchMedia('(pointer:coarse)').matches?'':' [E]')
- $('pulse').classList.toggle('ready',charge===100)
+ updateVitals()
  notice-=dt;$('msg').style.opacity=notice>0?1:0
 }
 
@@ -1010,6 +1078,7 @@ function resumeGame(){
 enableAudio()
 let fresh=!started;playing=true;$('menu').style.display='none';$('hud').style.display='block'
 if(fresh){free=$('mode').value==='free';if(!free){travel(4);yaw=checkpoints[0].yaw;pitch=.08}wave=1;begin()}
+if(fresh)positionChair()
 started=true
 if(matchMedia('(pointer:fine)').matches&&navigator.userActivation?.isActive)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
@@ -1049,12 +1118,13 @@ $('fire').onlostpointercapture=()=>holding=false
 $('pad').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId)}
 $('pad').onpointermove=e=>{let b=e.target.getBoundingClientRect();if(e.target.hasPointerCapture(e.pointerId))stick=[(e.clientX-b.x-44)/33,(e.clientY-b.y-44)/33]}
 $('pad').onlostpointercapture=()=>stick=[0,0]
+function clearPosition(x,z){let p=C.position;return !blocked(x,z)&&!nearby.some(g=>g.alive&&Math.abs(g.x-x)<g.r+.4&&Math.abs(g.z-z)<g.r+.4&&g.parts.some(q=>{let b=q.box;return q.alive&&b.max.y>p.y-2&&b.min.y<p.y+.1&&x>b.min.x-.28&&x<b.max.x+.28&&z>b.min.z-.28&&z<b.max.z+.28}))}
 function move(dt){
 let p=C.position,u=(+!!keys.KeyD)-(!!keys.KeyA)+stick[0],v=(+!!keys.KeyS)-(!!keys.KeyW)+stick[1],speed=dt*14/Math.max(1,Math.hypot(u,v))
-function clear(x,z){return !blocked(x,z)&&!nearby.some(g=>g.alive&&Math.abs(g.x-x)<g.r+.4&&Math.abs(g.z-z)<g.r+.4&&g.parts.some(q=>{let b=q.box;return q.alive&&b.max.y>p.y-2&&b.min.y<p.y+.1&&x>b.min.x-.28&&x<b.max.x+.28&&z>b.min.z-.28&&z<b.max.z+.28}))}
+
 let x=p.x+(u*Math.cos(yaw)+v*Math.sin(yaw))*speed,z=p.z+(v*Math.cos(yaw)-u*Math.sin(yaw))*speed
-if(x>bounds[0]&&x<bounds[2]&&clear(x,p.z))p.x=x
-if(z>bounds[1]&&z<bounds[3]&&clear(p.x,z))p.z=z
+if(x>bounds[0]&&x<bounds[2]&&clearPosition(x,p.z))p.x=x
+if(z>bounds[1]&&z<bounds[3]&&clearPosition(p.x,z))p.z=z
 let ground=heightAt(p.x,p.z)+2.2
 if(keys.Space&&p.y<=ground+.04)vy=8
 vy-=dt*21;p.y=Math.max(ground,p.y+vy*dt);if(p.y===ground)vy=0
@@ -1082,6 +1152,11 @@ for(let p of places){
 let d=Math.hypot(x-p.x,z-p.z)
 if(d<22)street=p.name
 if(d<85){c.fillStyle='#ffdf9b';c.fillRect(p.x-3,p.z-3,6,6);c.font='bold 10px sans-serif';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#172138';c.strokeText(p.name,p.x,p.z-7);c.fillText(p.name,p.x,p.z-7)}}
+if(chair&&!blessed){
+ let p=chair.position;c.save();c.translate(p.x,p.z)
+ c.fillStyle='#632b98';c.strokeStyle='#ffdc9a';c.lineWidth=1.4;c.beginPath();c.arc(0,0,9,0,7);c.fill();c.stroke()
+ c.font='bold 15px sans-serif';c.textAlign='center';c.fillStyle='white';c.fillText('?',0,5);c.restore()
+}
 c.restore();c.save();c.translate(150,150);c.rotate(-yaw);c.fillStyle='#ffce82';c.beginPath();c.moveTo(0,-18);c.lineTo(12,12);c.lineTo(0,6);c.lineTo(-12,12);c.fill();c.restore()
 $('street').textContent=street;$('stat').innerHTML=free?'自由探索　击败 '+kills+'　拆毁 '+total:wave===4?'咸塘龙舟　<b>'+drones[0].userData.hp+' / 32</b>':here().name+'　击败 <b>'+down+' / '+goal+'</b>'
 }
@@ -1091,7 +1166,7 @@ let dt=Math.min(.05,(ms-last)/1000);last=ms
 if(!playing){requestAnimationFrame(frame);return}
 if(playing||!started){
 if(hitStop>0){hitStop-=dt;dt*=.12}clock+=dt
-if(playing){move(dt);if(ms>next){radar();next=ms+180}}
+if(playing){move(dt);meetChair();if(ms>next){radar();next=ms+180}}
 C.rotation.set(playing?pitch:.13,yaw,0,'YXZ');sky.position.copy(C.position)
 if(playing){combat(dt);shot-=dt;if(playing&&holding&&shot<=0)shoot()}
 marker-=dt;if(marker<=0){$('cross').textContent='';$('cross').style.color='white'}
@@ -1111,7 +1186,7 @@ C.position.set(p?p.x:-4,2.2,p?p.z:1)
 yaw=p?Math.atan2(-p.u,-p.v):-1.4;pitch=p ? .15 : .04;vy=0
 if(index===8){C.position.set(317,2.26,111);yaw=1.826;pitch=.035}
 if(started){for(let b of bolts)b.visible=false;for(let o of drones)if(o.visible)placeEnemy(o,true)}
-refresh(true);radar();next=0
+refresh(true);if(started&&free)positionChair();radar();next=0
 }
 $('place').onchange=e=>{travel(Number(e.target.value));$('desc').textContent=e.target.selectedIndex?'已选择 '+(places[Number(e.target.value)]?.name||'祝家港路 · 咸塘港')+' · 暂停可切换地点':'从周浦站出发，自由探索街区。'}
 
