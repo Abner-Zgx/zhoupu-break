@@ -176,7 +176,7 @@ part(g,0,3,0,w+.4,.68,d+.4,pick([0x785144,0x49576a,0x937258]))
 return g}
 function label(g,str,x,y,z,width,bg,rot=-Math.PI/2){
 let m=new T.Mesh(new T.PlaneGeometry(width,width*.24),new T.MeshBasicMaterial({map:tex(768,184,c=>{c.fillStyle=bg;c.fillRect(0,0,768,184);c.fillStyle='white';c.textAlign='center';c.font='900 106px sans-serif';c.fillText(str,384,130,730)}),side:T.DoubleSide}))
-m.position.set(x,y,z);m.rotation.y=rot;S.add(m);g.sign=m;signs.push(m);m.userData.owner=g}
+m.position.set(x,y,z);m.rotation.y=rot;m.material.polygonOffset=true;m.material.polygonOffsetFactor=-2;S.add(m);g.sign=m;signs.push(m);m.userData.owner=g}
 let mall=tower(38,-28,39,24,4,true)
 label(mall,'万 达 广 场',18.25,11,-28,22,'#c63234')
 let station=group(12,-14,4,'站');part(station,0,1.7,0,5,3.4,7,0x274463);part(station,0,3.6,0,5.5,.4,7.6,0xffb728)
@@ -254,10 +254,13 @@ post(15,.22,14.6,.44,.56,0x928983)
 }
 }
 part(gate,0,5,0,u?1.4:15,2.9,u?15:1.4,bg)
-label(gate,name,gx-u*.72,5,gz-v*.72,12,bg,rot)
+label(gate,name,gx-u*.79,5,gz-v*.79,12,bg,rot)
+let back=new T.Mesh(gate.sign.geometry,gate.sign.material);back.position.set(gx+u*.79,5,gz+v*.79);back.rotation.y=rot+Math.PI;S.add(back)
+gate.sign.material.side=T.FrontSide
 }
 if(shop){
 let g=tower(...at(22,0),13,21,h,false,3)
+streetSign(x+9,z+6,'荣浦印务',-Math.PI/2)
 for(let k=-4;k<=4;k++){
 part(g,-6.56,1.42,k*2.22,.12,2.8,2.14,0x284461)
 part(g,-6.7,1.42,k*2.22+1.07,.19,2.8,.1,0xccc5bd)}
@@ -421,34 +424,62 @@ for(let m of [blocks,towers]){let b=m.localBatch;b.instanceMatrix.needsUpdate=tr
 refresh()
 let ray=new T.Raycaster(),zero=new T.Vector2(),point=new V(),hide=new T.Matrix4().makeScale(0,0,0)
 function removePart(p){if(!p.alive)return;p.alive=false;p.m.setMatrixAt(p.i,hide);p.m.instanceMatrix.needsUpdate=true;burst(p.pos,p.col,8)}
-let bus,noiseBuffer,beat=0,foot=0,beatNo=0
-function enableAudio(){
+let bus,beat=0,foot=0,beatNo=0,meter,sampleBank=new Map(),soundPeak=0
+function enableAudio(chime=true){
  if(!sound)return
  try{
- if(!ac){
- ac=new (window.AudioContext||window.webkitAudioContext)()
- bus=ac.createGain();bus.gain.value=.65
- let limit=ac.createDynamicsCompressor();bus.connect(limit);limit.connect(ac.destination)
- noiseBuffer=ac.createBuffer(1,ac.sampleRate,ac.sampleRate)
- let a=noiseBuffer.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
+ if(!ac||ac.state==='closed'){
+ ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'})
+ sampleBank.clear();bus=ac.createGain();meter=ac.createAnalyser();meter.fftSize=16384
+ const limit=ac.createDynamicsCompressor();limit.threshold.value=-14;limit.ratio.value=8;limit.attack.value=.001
+ bus.connect(limit)
+ let soft=ac.createWaveShaper();soft.curve=Float32Array.from({length:4097},(_,i)=>Math.tanh((i/2048-1)*1.16))
+ limit.connect(soft);soft.connect(meter);meter.connect(ac.destination)
  }
- bus.gain.value=.65
- ac.resume().then(()=>{if(sound){tone(440,660,.17,.19);tone(880,1100,.23,.12,'sine',.11)}}).catch(audioError)
+ bus.gain.value=.78
+ ac.resume().then(()=>{if(sound&&chime){tone(510,740,.24,.27);tone(960,1050,.29,.22,'sine',.13)}}).catch(audioError)
  }catch(e){audioError()}
 }
 function audioError(){$('audio').textContent='音频未启用 · 重试';sound=false}
 function tone(f,end,len,vol,type='sine',delay=0){
- if(!sound||!bus||ac.state==='suspended')return
- let t=ac.currentTime+delay,g=ac.createGain(),o
- if(type==='noise'){
- o=ac.createBufferSource();o.buffer=noiseBuffer
- let fl=ac.createBiquadFilter();fl.type='lowpass';fl.frequency.setValueAtTime(f,t);fl.frequency.exponentialRampToValueAtTime(end,t+len)
- o.connect(fl);fl.connect(g)
- }else{
- o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+len);o.connect(g)}
- g.connect(bus);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+len)
- o.start(t);o.stop(t+len+.01)
+ if(!sound||!bus)return
+ if(ac.state!=='running')ac.resume().catch(audioError)
+ const key=[f,end,len,vol,type].join('/')
+ let buffer=sampleBank.get(key)
+ if(!buffer){
+ let rate=ac.sampleRate,n=Math.ceil(len*rate);buffer=ac.createBuffer(1,n,rate)
+ let a=buffer.getChannelData(0),phase=0,noise=0
+ for(let i=0;i<n;i++){
+ let t=i/n,hz=f*Math.pow(end/f,t)
+ phase=(phase+hz/rate)%1
+ let value=Math.sin(phase*Math.PI*2)
+ if(type==='noise'){noise+=(Math.random()*2-1-noise)*(1-Math.exp(-6.28*hz/rate));value=noise*1.9}
+ if(type==='triangle')value=1-4*Math.abs(phase-.5)
+ if(type==='sawtooth')value=phase*2-1
+ a[i]=vol*value*Math.min(1,i/(rate*.003))*Math.pow(1-t,2.4)
+ }
+ sampleBank.set(key,buffer)
+ }
+ let node=ac.createBufferSource();node.buffer=buffer;node.connect(bus)
+ node.onended=()=>node.disconnect()
+ node.start(delay?ac.currentTime+delay:0)
 }
+function fireSound(){
+ tone(215,43,.19,.49);tone(4700,160,.17,.47,'noise');tone(1150,150,.145,.17,'triangle')
+}
+function impactSound(){
+ tone(1450,610,.19,.28,'triangle');tone(3700,320,.21,.38,'noise');tone(245,70,.23,.34)
+}
+function testAudio(){
+ sound=true;$('audio').textContent='声音　开';enableAudio(false)
+ if(!bus)return
+ fireSound();setTimeout(impactSound,330);setTimeout(()=>boom(.65),720)
+ const data=new Float32Array(meter.fftSize);let peak=0
+ $('listen').textContent='试听中…'
+ let timer=setInterval(()=>{meter.getFloatTimeDomainData(data);for(let x of data)peak=Math.max(peak,Math.abs(x))},22)
+ setTimeout(()=>{clearInterval(timer);$('listen').textContent=peak>.001?'已测到音频 · 重听':'未测到声音 · 重试'},1500)
+}
+$('listen').onclick=testAudio
 function boom(v=1){tone(152,26,.42,.65*v);tone(2900,80,.57,.63*v,'noise')}
 function soundtrack(dt){
  beat-=dt;foot-=dt
@@ -531,10 +562,47 @@ function obstruct(a,b){
  return false
 }
 const tmp=new V()
+const checkpoints=[
+ {name:'东南二村',x:places[4].x,z:places[4].z,r:9,yaw:-2.91},
+ {name:'周市路',x:315,z:75,r:7,yaw:-2.91},
+ {name:'祝家港路口',x:323,z:108.7,r:7,yaw:1.83},
+ {name:'咸塘港桥面',x:303,z:114.6,r:4.6,yaw:1.83}]
+let marching=false
+const beacon=new T.Group();S.add(beacon);beacon.visible=false
+let circle=new T.Mesh(new T.RingGeometry(2.6,2.85,64),new T.MeshBasicMaterial({color:0x15ffdb,side:T.DoubleSide}))
+circle.rotation.x=-Math.PI/2;beacon.add(circle)
+let flag=new T.Mesh(new T.ConeGeometry(.7,1.1,6),new T.MeshBasicMaterial({color:0x14ffcc}))
+flag.rotation.z=Math.PI;beacon.add(flag)
+function here(){return checkpoints[Math.max(0,wave-1)]}
+function stageDistance(){let a=here();return Math.hypot(C.position.x-a.x,C.position.z-a.z)}
+function inZone(){
+ if(free)return true
+ if(marching)return false
+ if(wave===4)return Math.abs(span(C.position.x,C.position.z))<=10&&Math.abs(lateral(C.position.x,C.position.z))<6
+ return stageDistance()<17
+}
+function navigate(){
+ let a=here();marching=true;clearField();respawn=Infinity;down=0;stun=0;blast.visible=false
+ beacon.position.set(a.x,heightAt(a.x,a.z)+.12,a.z);beacon.visible=true
+ yaw=Math.atan2(C.position.x-a.x,C.position.z-a.z);pitch=.02
+ tell('进入青色光圈，前往'+a.name,1.7);next=0
+}
+function guide(){
+ let a=here(),dx=a.x-C.position.x,dz=a.z-C.position.z,d=stageDistance()
+ let delta=yaw-Math.atan2(-dx,-dz)
+ $('stat').innerHTML='<span style="display:inline-block;transform:rotate('+delta+'rad)">⬆</span>　'+(marching?'前往':'返回')+a.name+'　<b>'+Math.ceil(d)+' m</b>'
+ flag.position.y=2.5+Math.sin(clock*3)*.3
+ if(marching&&d<=a.r&&(wave!==4||Math.abs(span(C.position.x,C.position.z))<10)){
+ marching=false;beacon.visible=false;yaw=a.yaw;pitch=.14;begin();next=0
+ }
+}
+
 function placeEnemy(o,front=false){
  let u=o.userData,p=C.position
+ if(!free&&wave===4){
+ u.base.set(290,6.45,118);o.position.copy(u.base);u.timer=2.2;u.phase=0;u.hidden=0;return}
  for(let j=0;j<28;j++){
- let angle=yaw+(Math.random()-.5)*(front?1.28:5.9),r=10+Math.random()*15
+ let angle=free?yaw+(Math.random()-.5)*(front?1.28:5.9):here().yaw+(Math.random()-.5)*(j<20?.95:3),r=free?10+Math.random()*15:8+Math.random()*10
  u.base.set(p.x-r*Math.sin(angle),p.y+1.8+Math.random()*4,p.z-r*Math.cos(angle))
  if(!obstruct(p,u.base)&&!drones.some(q=>q!==o&&q.visible&&q.position.distanceTo(u.base)<4))break
  if(j===27)u.base.copy(p).add(new V(0,6,-2))
@@ -555,11 +623,13 @@ function begin(){
  tell(free?'自由探索 · 敌人不会反击':wave===4?'首领出现 · 咸塘龙舟':'第 '+wave+' 波 · 躲开红色光球',2.7)
 }
 function feedback(kill){
+ impactSound()
  marker=kill?.23:.12;shake=kill?.046:.018;hitStop=kill?.052:.018
  $('cross').textContent='×';$('cross').style.color=kill?'#ffcf30':'#fff'
  tone(kill?880:530,kill?1470:720,.12,.25,'triangle')
 }
 function hurt(o,n){
+ if(!inZone())return
  let u=o.userData;u.hp-=n;u.flash=.1;feedback(u.hp<=0);burst(o.position,colors[u.kind],u.hp<=0?32:7)
  u.hpLine.scale.x=Math.max(.01,2*u.hp/u.max)
  if(u.hp>0)return
@@ -573,7 +643,7 @@ function hurt(o,n){
  }
 }
 function pulse(){
- if(!playing)return
+ if(!playing||!inZone())return
  if(charge<100){tell('再击败 '+Math.ceil((100-charge)/20)+' 个敌人充能',1);return}
  charge=0;stun=3;boom();blast.position.copy(C.position);blast.position.y-=1.4;blast.rotation.x=-Math.PI/2
  for(let b of bolts)b.visible=false
@@ -589,6 +659,7 @@ function launch(o){
 }
 function combat(dt){
  soundtrack(dt);stun-=dt;comboTime-=dt;respawn-=dt;red=Math.max(0,red-dt*1.9)
+ if(!free&&!inZone()){guide();notice-=dt;$('msg').style.opacity=notice>0?1:0;$('danger').style.opacity=red;return}
  if(respawn<=0&&down+drones.filter(o=>o.visible).length<goal){
  let o=drones.find(o=>!o.visible);if(o)summon(o);respawn=1.05}
  blast.visible=stun>2.4;if(blast.visible)blast.scale.setScalar((3-stun)*95)
@@ -603,7 +674,7 @@ function combat(dt){
  o.lookAt(p);o.rotateZ(.14*Math.sin(t));u.timer-=dt
  }
  let hidden=obstruct(o.position,p);u.hidden=hidden?u.hidden+dt:0
- if(o.position.distanceTo(p)>40||u.hidden>2.1)placeEnemy(o,true)
+ if((free||wave!==4)&&(o.position.distanceTo(p)>40||u.hidden>2.1))placeEnemy(o,true)
  u.warn.visible=!free&&u.timer<.65&&stun<=0
  if(u.warn.visible&&!u.warned){tone(420,780,.19,.09);u.warned=true}
  if(!u.warn.visible)u.warned=false
@@ -626,7 +697,7 @@ function combat(dt){
 }
 
 function shoot(){
-shot=rate;shake=Math.max(.008,shake);tone(215,43,.155,.53);tone(4700,160,.135,.49,'noise');tone(1150,150,.11,.13,'triangle');C.updateMatrixWorld();ray.setFromCamera(zero,C)
+shot=rate;shake=Math.max(.008,shake);fireSound();C.updateMatrixWorld();ray.setFromCamera(zero,C)
 let dir=ray.ray.direction,range=dir.y<0?Math.min(190,-C.position.y/dir.y):190,target,piece
 if(dir.y<0)for(let t=.15;t<range;t+=.18){
 let x=C.position.x+t*dir.x,z=C.position.z+t*dir.z
@@ -645,8 +716,12 @@ if(target){
 if(target.isGroup)hurt(target,damage)
 else{
 feedback(false);tone(target.type==='车'?1750:380,80,.195,.33,'noise')
-let g=target;burst(hit,piece.col,18);removePart(piece)
-if(g.sign)g.sign.visible=false
+let g=target;burst(hit,piece.col,18)
+if(g.type==='门'&&g.sign){
+ if(piece.box.getSize(tmp).y<2.5&&piece.box.getSize(tmp).x<16&&piece.pos.y<2.45){removePart(piece);refresh(true)}
+ return}
+removePart(piece)
+if(g.sign&&g.type!=='门')g.sign.visible=false
 if(g.type!=='楼'||!g.parts[0].alive||!g.parts.some(p=>p.alive&&p.m===towers)){
 boom();shake=.04;g.parts.forEach(removePart);total++;g.alive=false}
 else if(piece.m===towers){
@@ -660,15 +735,16 @@ else if(range<190){hit.y=heightAt(hit.x,hit.z);if(Math.abs(bank(hit.x,hit.z))<5.
 function pauseGame(win=false){
 playing=false;holding=false;keys={};stick=[0,0];if(document.pointerLockElement)document.exitPointerLock()
 $('menu').style.display='flex';$('hud').style.display='none';$('reset').hidden=false
-$('mode').hidden=true;$('place').hidden=choosing||ended;$('perks').hidden=!choosing
+$('mode').hidden=true;$('place').hidden=!free||choosing||ended;$('perks').hidden=!choosing
 $('start').hidden=choosing||ended;$('start').textContent='继续游戏'
 $('desc').textContent=(win?'巡防成功！':ended?'巡防失败':'已暂停')+'　击败 '+kills+' 个　得分 '+points+'　拆毁 '+total+' 件'
 if(ended){tone(win?520:260,win?1040:65,.68,.38);$('reset').textContent='再来一局'}
 }
 function resumeGame(){
 enableAudio()
-let fresh=!started;started=playing=true;$('menu').style.display='none';$('hud').style.display='block'
-if(fresh){free=$('mode').value==='free';wave=1;begin()}
+let fresh=!started;playing=true;$('menu').style.display='none';$('hud').style.display='block'
+if(fresh){free=$('mode').value==='free';if(!free){travel(4);yaw=checkpoints[0].yaw;pitch=.08}wave=1;begin()}
+started=true
 if(matchMedia('(pointer:fine)').matches)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
 $('start').onclick=resumeGame
@@ -681,8 +757,10 @@ let buff=e.target.dataset.buff
 if(buff==='power')damage++
 if(buff==='speed')rate*=.72
 if(buff==='hp'){maxHP+=50;hp+=50}
-hp=Math.min(maxHP,hp+25);wave++;choosing=false;begin();resumeGame()}
-$('mode').onchange=()=>{$('desc').textContent=$('mode').value==='free'?'自由探索周浦，怪物不会反击。':'守住三波怪物，击败咸塘龙舟。每波结束可选强化。'}
+hp=Math.min(maxHP,hp+25);wave++;choosing=false;navigate();resumeGame()}
+$('mode').onchange=()=>{let f=$('mode').value==='free';$('place').hidden=!f
+if(!f){$('place').value='4';travel(4)}
+$('desc').textContent=f?'自由探索周浦，怪物不会反击。':'从东南二村沿周市路推进，在咸塘港桥上击败龙舟。'}
 $('pause').onclick=()=>pauseGame()
 onkeydown=e=>{keys[e.code]=true;if(e.code==='KeyE'&&!e.repeat)pulse();if(e.code==='KeyM'&&!e.repeat)$('audio').click();if(playing&&['KeyP','Escape'].includes(e.code))pauseGame()}
 onkeyup=e=>keys[e.code]=false
@@ -720,13 +798,17 @@ if(s.n&&d<min){street=s.n;min=d}
 c.strokeStyle='#667289';c.lineWidth=s.w;c.beginPath();c.moveTo(s.a,s.b);c.lineTo(s.a+s.dx,s.b+s.dz);c.stroke()}
 c.strokeStyle='#fff0ad';c.lineWidth=8;c.beginPath();c.moveTo(286,119);c.lineTo(306,114);c.stroke()
 if(Math.abs(span(x,z))<20&&Math.abs(lateral(x,z))<7)street='祝家港路 · 咸塘港'
+if(started&&!free){
+ c.strokeStyle='#58ffe2';c.lineWidth=1.45;c.setLineDash([3,3]);c.beginPath()
+ c.moveTo(x,z);for(let a of checkpoints.slice(wave-1))c.lineTo(a.x,a.z);c.stroke();c.setLineDash([])
+ c.strokeStyle='#ffdf44';c.lineWidth=2;c.beginPath();c.arc(here().x,here().z,here().r,0,7);c.stroke()}
 for(let o of drones)if(o.visible){c.fillStyle='#ff482a';c.beginPath();c.arc(o.position.x,o.position.z,4,0,7);c.fill()}
 for(let p of places){
 let d=Math.hypot(x-p.x,z-p.z)
 if(d<22)street=p.name
 if(d<85){c.fillStyle='#ffdc44';c.fillRect(p.x-3,p.z-3,6,6);c.font='bold 10px sans-serif';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#172138';c.strokeText(p.name,p.x,p.z-7);c.fillText(p.name,p.x,p.z-7)}}
 c.restore();c.save();c.translate(150,150);c.rotate(-yaw);c.fillStyle='#ffda35';c.beginPath();c.moveTo(0,-18);c.lineTo(12,12);c.lineTo(0,6);c.lineTo(-12,12);c.fill();c.restore()
-$('street').textContent=street;$('stat').innerHTML=free?'自由探索　击败 '+kills+'　拆毁 '+total:wave===4?'咸塘龙舟　<b>'+drones[0].userData.hp+' / 32</b>':'第 <b>'+wave+'</b> 波　击败 <b>'+down+' / '+goal+'</b>'
+$('street').textContent=street;$('stat').innerHTML=free?'自由探索　击败 '+kills+'　拆毁 '+total:wave===4?'咸塘龙舟　<b>'+drones[0].userData.hp+' / 32</b>':here().name+'　击败 <b>'+down+' / '+goal+'</b>'
 }
 let last=0,next=0
 function frame(ms){
@@ -747,6 +829,7 @@ requestAnimationFrame(frame)}
 $('place').value='4';travel(4);frame(0)
 
 function travel(index){
+if(started&&!free)return
 let p=places[index]
 C.position.set(p?p.x:-4,2.2,p?p.z:1)
 yaw=p?Math.atan2(-p.u,-p.v):-1.4;pitch=p ? .15 : .04;vy=0
