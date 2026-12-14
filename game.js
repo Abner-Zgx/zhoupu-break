@@ -383,7 +383,7 @@ gun.visible=playing;flash.visible=shot>.09;gun.position.z=-.59+Math.max(0,shot)*
 for(let m of sparks)if(m.visible){m.life-=dt;m.v.y-=23*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*6;m.rotation.z+=dt*4;if(m.life<0||m.position.y<0)m.visible=false}
 R.render(S,C)}
 requestAnimationFrame(frame)}
-frame(0)
+$('place').value='4';travel(4);frame(0)
 
 function travel(index){
 let p=places[index]
@@ -392,4 +392,4 @@ yaw=p?Math.atan2(-p.u,-p.v):-1.4;pitch=p ? .15 : .04;vy=0
 drones.forEach((o,i)=>spawn(o,yaw+[.48,-.49,-.27,.29][i],12+i*4))
 refresh(true);radar();next=0
 }
-$('place').onchange=e=>{travel(Number(e.target.value));$('desc').textContent=e.target.selectedIndex?'已选择 '+places[e.target.selectedIndex-1].name+' · 暂停可切换地点':'从周浦站出发，自由探索街区。'}
+$('place').onchange=e=>{travel(Number(e.target.value));$('desc').textContent=e.target.selectedIndex?'已选择 '+places[Number(e.target.value)].name+' · 暂停可切换地点':'从周浦站出发，自由探索街区。'}

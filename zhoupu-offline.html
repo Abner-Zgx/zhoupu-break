@@ -32,7 +32,7 @@ select{pointer-events:auto;background:#112038e6;color:white;border:1px solid #ff
 @media(max-height:540px){header,footer,small{display:none}h1{font-size:13vh}p{margin:6px 0}#start{padding:10px 30px}select{margin:4px 0}}
 </style>
 <section id="hud"><canvas id="map" width="300" height="300"></canvas><div id="stat"></div><button id="pause">Ⅱ</button><div id="cross">+</div><div id="street"></div><button id="fire">开火</button><div id="pad">✥</div></section>
-<section id="menu"><header><i></i>上海　/　浦东新区</header><h1>周浦<b>破界</b></h1><small>ZHOUPU BREAK</small><p id="desc">击落 12 架无人机，尽情拆毁街区。<br>从年家浜路出发，自由探索周浦。</p><select id="place" aria-label="选择出发地"><option value="-1">出发地 · 周浦站</option><option value="0">绿地景汇佳苑</option><option value="1">明天华城</option><option value="2">美林小城</option><option value="3">荣浦印务</option><option value="4">东南二村</option><option value="5">金田花园</option><option value="6">文馨园</option><option value="7">丽都苑</option></select><div><button id="start">▶　开始游戏</button><button id="reset" hidden>重开</button></div><footer>W A S D　移动　　 鼠标　瞄准 / 射击　　 空格　跳跃　　 P　暂停</footer><button id="audio">声音　开</button></section>
+<section id="menu"><header><i></i>上海　/　浦东新区</header><h1>周浦<b>破界</b></h1><small>ZHOUPU BREAK</small><p id="desc">击落 12 架无人机，尽情拆毁街区。<br>从东南二村出发，自由探索周浦。</p><select id="place" aria-label="选择出发地"><option value="-1">出发地 · 周浦站</option><option value="0">绿地景汇佳苑</option><option value="1">明天华城</option><option value="2">美林小城</option><option value="3">荣浦印务</option><option value="4" selected>出发地 · 东南二村</option><option value="5">金田花园</option><option value="6">文馨园</option><option value="7">丽都苑</option></select><div><button id="start">▶　开始游戏</button><button id="reset" hidden>重开</button></div><footer>W A S D　移动　　 鼠标　瞄准 / 射击　　 空格　跳跃　　 P　暂停</footer><button id="audio">声音　开</button></section>
 <aside><a href="https://openfreemap.org/" target="_blank">OpenFreeMap</a> · OpenMapTiles · <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a> · 路网缩放 22%</aside>
 <script>
 console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
@@ -431,7 +431,7 @@ gun.visible=playing;flash.visible=shot>.09;gun.position.z=-.59+Math.max(0,shot)*
 for(let m of sparks)if(m.visible){m.life-=dt;m.v.y-=23*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*6;m.rotation.z+=dt*4;if(m.life<0||m.position.y<0)m.visible=false}
 R.render(S,C)}
 requestAnimationFrame(frame)}
-frame(0)
+$('place').value='4';travel(4);frame(0)
 
 function travel(index){
 let p=places[index]
@@ -440,6 +440,6 @@ yaw=p?Math.atan2(-p.u,-p.v):-1.4;pitch=p ? .15 : .04;vy=0
 drones.forEach((o,i)=>spawn(o,yaw+[.48,-.49,-.27,.29][i],12+i*4))
 refresh(true);radar();next=0
 }
-$('place').onchange=e=>{travel(Number(e.target.value));$('desc').textContent=e.target.selectedIndex?'已选择 '+places[e.target.selectedIndex-1].name+' · 暂停可切换地点':'从周浦站出发，自由探索街区。'}
+$('place').onchange=e=>{travel(Number(e.target.value));$('desc').textContent=e.target.selectedIndex?'已选择 '+places[Number(e.target.value)].name+' · 暂停可切换地点':'从周浦站出发，自由探索街区。'}
 
 </script></html>
