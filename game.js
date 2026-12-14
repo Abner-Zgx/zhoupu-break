@@ -1028,8 +1028,9 @@ function combat(dt){
  notice-=dt;$('msg').style.opacity=notice>0?1:0
 }
 
-function shoot(){
+function shoot(assisted=null){
 shot=rate;shake=Math.max(.008,shake);fireSound();C.updateMatrixWorld();ray.setFromCamera(zero,C)
+if(assisted)ray.ray.direction.subVectors(assisted.position,C.position).normalize()
 let dir=ray.ray.direction,range=dir.y<0?Math.min(190,-C.position.y/dir.y):190,target,piece
 if(dir.y<0)for(let t=.15;t<range;t+=.18){
 let x=C.position.x+t*dir.x,z=C.position.z+t*dir.z
@@ -1067,7 +1068,7 @@ else if(range<190){hit.y=heightAt(hit.x,hit.z);if(Math.abs(bank(hit.x,hit.z))<5.
 function pauseGame(win=false){
 $('menu').classList.add('paused')
 $('town').setAttribute('data-wave',String(wave))
-playing=false;holding=false;keys={};stick=[0,0];if(document.pointerLockElement)document.exitPointerLock()
+playing=false;holding=false;keys={};touch=fireId=null;resetPad();$('focusRing').hidden=true;if(document.pointerLockElement)document.exitPointerLock()
 $('menu').style.display='flex';$('hud').style.display='none';$('reset').hidden=false
 $('tabs').hidden=true;$('mode').hidden=true;$('place').hidden=!free||choosing||ended;$('perks').hidden=!choosing
 $('start').hidden=choosing||ended;$('start').textContent='继续游戏'
@@ -1078,7 +1079,7 @@ function resumeGame(){
 enableAudio()
 let fresh=!started;playing=true;$('menu').style.display='none';$('hud').style.display='block'
 if(fresh){free=$('mode').value==='free';if(!free){travel(4);yaw=checkpoints[0].yaw;pitch=.08}wave=1;begin()}
-if(fresh)positionChair()
+if(fresh){positionChair();if(mobile)setAssist(free?1:2)}
 started=true
 if(matchMedia('(pointer:fine)').matches&&navigator.userActivation?.isActive)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
@@ -1108,16 +1109,89 @@ onkeydown=e=>{keys[e.code]=true;if(e.code==='KeyE'&&!e.repeat)pulse();if(e.code=
 onkeyup=e=>keys[e.code]=false
 onblur=()=>{if(playing)pauseGame()}
 document.onpointerlockchange=()=>{if(playing&&!document.pointerLockElement)pauseGame()}
-let touch,tx,ty
+const mobile=matchMedia('(pointer:coarse)').matches
+let assist=0,touch=null,padId=null,fireId=null,tx,ty,fx,fy
+const screenPoint=new V()
+function setAssist(mode){
+ assist=mode
+ $('assist').textContent=['手动射击','辅助瞄准','自动开火'][mode]
+ $('assist').dataset.mode=mode
+ $('focusRing').hidden=true
+}
+$('assist').onclick=()=>setAssist((assist+2)%3)
+function mobileTarget(){
+ if(!assist||!inZone())return null
+ C.updateMatrixWorld()
+ let best=null,score=Infinity
+ for(let enemy of drones){
+  if(!enemy.visible||enemy.userData.hidden>0)continue
+  const p=screenPoint.copy(enemy.position).project(C)
+  if(p.z<0||p.z>1||Math.abs(p.x)>.94||Math.abs(p.y)>.92)continue
+  const d=Math.hypot(p.x*C.aspect,p.y)
+  if(d>(assist===2?.85:.52)||d>=score||obstruct(C.position,enemy.position))continue
+  best=enemy;score=d
+ }
+ return best
+}
+function touchCombat(){
+ const enemy=mobileTarget(),ring=$('focusRing')
+ ring.hidden=!enemy
+ if(enemy){
+  const p=screenPoint.copy(enemy.position).project(C)
+  ring.style.left=(1+p.x)*50+'%';ring.style.top=(1-p.y)*50+'%'
+ }
+ if(shot<=0&&(holding||enemy&&assist===2))shoot(enemy)
+}
 function aim(x,y){yaw-=x;pitch=Math.max(-1.32,Math.min(1.35,pitch-y))}
-canvas.onpointerdown=e=>{if(!playing)return;if(e.pointerType==='mouse'&&!document.pointerLockElement)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{};if(sound&&ac?.state==='suspended')ac.resume();if(e.pointerType==='touch'){touch=e.pointerId;tx=e.clientX;ty=e.clientY}else{holding=true;if(shot<=0)shoot()}}
-onpointermove=e=>{if(!playing)return;if(e.pointerType==='mouse')aim(e.movementX*.0025,e.movementY*.0025);else if(e.pointerId===touch){aim((e.clientX-tx)*.005,(e.clientY-ty)*.005);tx=e.clientX;ty=e.clientY}}
-onpointerup=e=>{if(e.pointerType==='mouse')holding=false;if(touch===e.pointerId)touch=null}
-$('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);holding=true;if(playing&&shot<=0)shoot()}
-$('fire').onlostpointercapture=()=>holding=false
-$('pad').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId)}
-$('pad').onpointermove=e=>{let b=e.target.getBoundingClientRect();if(e.target.hasPointerCapture(e.pointerId))stick=[(e.clientX-b.x-44)/33,(e.clientY-b.y-44)/33]}
-$('pad').onlostpointercapture=()=>stick=[0,0]
+function swipe(x,y){
+ const scale=2.6/Math.min(620,Math.max(360,innerWidth))
+ aim(x*scale,y*scale*.66)
+}
+canvas.onpointerdown=e=>{
+ if(!playing)return
+ if(sound&&ac?.state==='suspended')ac.resume()
+ if(e.pointerType==='touch'){
+  if(touch!==null)return
+  touch=e.pointerId;tx=e.clientX;ty=e.clientY;canvas.setPointerCapture(touch)
+ }else{
+  if(e.pointerType==='mouse'&&!document.pointerLockElement)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+  holding=true;if(shot<=0)shoot()
+ }
+}
+onpointermove=e=>{
+ if(!playing)return
+ if(e.pointerId===fireId){swipe(e.clientX-fx,e.clientY-fy);fx=e.clientX;fy=e.clientY}
+ else if(e.pointerType==='mouse')aim(e.movementX*.0025,e.movementY*.0025)
+ else if(e.pointerId===touch){swipe(e.clientX-tx,e.clientY-ty);tx=e.clientX;ty=e.clientY}
+}
+function resetPad(){
+ padId=null;stick=[0,0];$('pad').style.setProperty('--sx','0px');$('pad').style.setProperty('--sy','0px')
+}
+function releaseControl(e){
+ if(e.pointerType==='mouse')holding=false
+ if(touch===e.pointerId)touch=null
+ if(fireId===e.pointerId){holding=false;fireId=null}
+ if(padId===e.pointerId)resetPad()
+}
+onpointerup=releaseControl
+window.onpointercancel=window.onlostpointercapture=releaseControl
+$('fire').onpointerdown=e=>{
+ if(!playing||fireId!==null)return
+ fireId=e.pointerId;fx=e.clientX;fy=e.clientY;e.currentTarget.setPointerCapture(fireId)
+ holding=true;if(shot<=0)shoot(mobileTarget())
+}
+function steer(e){
+ if(e.pointerId!==padId)return
+ let pad=$('pad'),b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
+ let radius=b.width*.32,d=Math.hypot(x,y),power=Math.min(1,Math.max(0,(d/radius-.16)/.84))
+ stick=d?[x/d*power,y/d*power]:[0,0]
+ pad.style.setProperty('--sx',stick[0]*radius+'px');pad.style.setProperty('--sy',stick[1]*radius+'px')
+}
+$('pad').onpointerdown=e=>{
+ if(!playing||padId!==null)return
+ padId=e.pointerId;e.currentTarget.setPointerCapture(padId);steer(e)
+}
+$('pad').onpointermove=steer
 function clearPosition(x,z){let p=C.position;return !blocked(x,z)&&!nearby.some(g=>g.alive&&Math.abs(g.x-x)<g.r+.4&&Math.abs(g.z-z)<g.r+.4&&g.parts.some(q=>{let b=q.box;return q.alive&&b.max.y>p.y-2&&b.min.y<p.y+.1&&x>b.min.x-.28&&x<b.max.x+.28&&z>b.min.z-.28&&z<b.max.z+.28}))}
 function move(dt){
 let p=C.position,u=(+!!keys.KeyD)-(!!keys.KeyA)+stick[0],v=(+!!keys.KeyS)-(!!keys.KeyW)+stick[1],speed=dt*14/Math.max(1,Math.hypot(u,v))
@@ -1168,7 +1242,7 @@ if(playing||!started){
 if(hitStop>0){hitStop-=dt;dt*=.12}clock+=dt
 if(playing){move(dt);meetChair();if(ms>next){radar();next=ms+180}}
 C.rotation.set(playing?pitch:.13,yaw,0,'YXZ');sky.position.copy(C.position)
-if(playing){combat(dt);shot-=dt;if(playing&&holding&&shot<=0)shoot()}
+if(playing){combat(dt);shot-=dt;if(playing&&mobile)touchCombat();else if(playing&&holding&&shot<=0)shoot()}
 marker-=dt;if(marker<=0){$('cross').textContent='';$('cross').style.color='white'}
 shake*=Math.exp(-dt*19);C.rotation.x+=shake*Math.sin(clock*126);C.rotation.z=shake*Math.cos(clock*141)*.51
 gun.visible=playing;gun.position.x=C.aspect<.85?.235:.32;gun.position.y=C.aspect<.85?-.44:-.32;flash.visible=shot>rate-.05;let kick=Math.max(0,shot/rate)

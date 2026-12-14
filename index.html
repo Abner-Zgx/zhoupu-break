@@ -45,7 +45,7 @@ header{display:none}footer{bottom:5%;font-size:0}footer:before{content:'WASD 移
 #tabs button{font-size:16px;padding-bottom:10px}p{font-size:14px;margin:1.6vh 0 2.4vh}#start{padding:13px 23px;min-width:190px;font-size:17px}
 #reset,#perks button,select{padding:9px 11px;font-size:14px}#start+button{padding:12px 18px}
 #stat{white-space:normal;font-size:13px;top:13px;padding:9px 10px;max-width:53vw}#pause{top:12px;right:12px;padding:7px}#map{left:12px;top:13px;width:19vw}#location{left:8px;top:calc(19vw + 20px);font-size:11px;width:auto;padding:3px 8px}#msg{font-size:14px;top:20%}#vitals{min-width:135px;padding:9px;left:12px}#life{font-size:12px;gap:15px}#life strong{font-size:16px}#pulse{right:12px;font-size:13px;padding:6px}aside{font-size:9px}}
-@media(pointer:coarse){footer{font-size:0}footer:before{content:'左侧摇杆移动　滑动瞄准　长按开火';font-size:13px}#fire,#pad{display:grid;place-items:center;bottom:112px;width:76px;height:76px;border:1px solid #fffc;border-radius:50%;background:#10253677;pointer-events:auto}#fire{right:6vw}#pad{left:6vw;font-size:30px}}
+@media(pointer:coarse){footer{font-size:0}footer:before{content:'左手移动　右手滑动转向　点右上角切换辅助';font-size:13px}#fire,#pad{display:grid;place-items:center;bottom:112px;width:76px;height:76px;border:1px solid #fffc;border-radius:50%;background:#10253677;pointer-events:auto}#fire{right:6vw}#pad{left:6vw;font-size:30px}}
 @media(max-height:560px){#menu{align-items:center;padding-bottom:0}header,footer,.eyebrow{display:none}h1{font-size:11vh;margin:0 0 3vh}p{font-size:13px;margin:6px 0}#tabs button,select,#start,#perks button{font-size:14px;padding:8px}#audioPanel{top:6px}#msg{top:24%}#location{display:none}#map{width:16vh}#fire,#pad{bottom:85px}#vitals,#pulse{bottom:19px}}
 @media(max-width:760px),(pointer:coarse),(max-aspect-ratio:4/5){footer kbd{display:none}footer{gap:0}}
 #cross:empty{background:#fff;width:4px;height:4px;box-shadow:none}
@@ -93,8 +93,36 @@ header{display:none}footer{bottom:5%;font-size:0}footer:before{content:'WASD 移
 @media(max-height:560px) and (orientation:landscape){#menu.exploring #town{top:3%;height:100%;width:57%;right:-1%}}
 #chairGift{left:50%;transform:translateX(-50%);bottom:36px;background:linear-gradient(120deg,#351f52f5,#15142df0);border:1px solid #dfbb77;border-radius:8px;color:#ffdf9b;padding:10px 15px;font:bold 14px sans-serif;white-space:nowrap;box-shadow:0 0 20px #915cfa40}
 @media(max-width:850px),(pointer:coarse){#chairGift{bottom:88px;font-size:12px;padding:6px 9px}}
+#assist,#focusRing{display:none}
+@media(pointer:coarse){
+ #pad,#fire{bottom:clamp(76px,20vh,124px);border:1px solid #fffa;border-radius:50%;box-shadow:0 3px 18px #06192944;touch-action:none;-webkit-touch-callout:none}
+ #pad{width:clamp(104px,29vmin,138px);height:auto;aspect-ratio:1;left:max(5vw,env(safe-area-inset-left));background:radial-gradient(circle,#10243060 46%,#dafbff44 47% 49%,#07192372 50%)}
+ #pad:before{content:'';width:36%;height:36%;border-radius:50%;border:2px solid white;background:#a1f6e4be;box-shadow:0 2px 10px #07182188;transform:translate(var(--sx,0),var(--sy,0))}
+ #fire{width:clamp(84px,23vmin,110px);height:auto;aspect-ratio:1;right:max(6vw,env(safe-area-inset-right));background:#4a241bb8;color:#fff1d1;border:2px solid #ffd89d;font-size:17px;font-weight:bold;outline:1px solid #fff9;outline-offset:4px}
+ #fire:active{background:#a64f27dc}
+ #assist{display:block;pointer-events:auto;right:12px;top:62px;min-height:44px;padding:0 10px;color:#94f6dc;background:#0c2631ed;border:1px solid #7bddc7;border-radius:12px;font:bold 13px sans-serif}
+ #assist[data-mode="0"]{color:#fff;border-color:#fff7}
+ #focusRing:not([hidden]){display:block;transform:translate(-50%,-50%);width:38px;height:38px;border:2px solid #72ffde;border-radius:50%;box-shadow:0 0 4px #062f30,inset 0 0 4px #062f30;pointer-events:none}
+ #pulse{min-height:46px}
+ #msg{width:60%;font-size:13px}
+ #chairGift{bottom:74px;font-size:11px;padding:5px}
+}
+@media(pointer:coarse) and (max-height:500px){
+ #assist{top:12px;right:76px}
+ #fire,#pad{bottom:96px}
+ #pulse,#vitals{bottom:16px;padding:7px 11px}
+ #vitals{min-width:154px}
+ #life{font-size:12px;gap:14px}
+ #life strong{font-size:17px}
+ #stat{max-width:42vw;font-size:12px;padding:8px}
+ #msg{top:18%}
+}
+@media(pointer:coarse) and (max-width:500px){
+ #chairGift{bottom:calc(100% - 154px)}
+ #stat{left:52%;max-width:56vw;font-size:12px}
+}
 </style>
-<section id="hud"><div id="chairGift" hidden></div><div id="danger"></div><div id="vitals"><div id="life"></div><div class="track"><i id="hpFill"></i></div></div><div id="msg"></div><button id="pulse"><i><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M2 8Q5 5 9 8T16 8T23 8 M2 12Q5 9 9 12T16 12T23 12 M2 16Q5 13 9 16T16 16T23 16"/></svg></i><span id="power"></span></button><canvas id="map" width="300" height="300"></canvas><div id="stat"></div><button aria-label="暂停" id="pause"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M8 5v14M16 5v14"/></svg></button><div id="cross"></div><div id="location"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg><span id="street"></span></div><button id="fire">开火</button><div id="pad">✥</div></section>
+<section id="hud"><div id="chairGift" hidden></div><div id="danger"></div><div id="vitals"><div id="life"></div><div class="track"><i id="hpFill"></i></div></div><div id="msg"></div><button id="pulse"><i><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M2 8Q5 5 9 8T16 8T23 8 M2 12Q5 9 9 12T16 12T23 12 M2 16Q5 13 9 16T16 16T23 16"/></svg></i><span id="power"></span></button><canvas id="map" width="300" height="300"></canvas><div id="stat"></div><button aria-label="暂停" id="pause"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M8 5v14M16 5v14"/></svg></button><div id="cross"></div><div id="location"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" fill="none"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg><span id="street"></span></div><button id="fire">开火</button><div id="pad" aria-label="移动摇杆"></div><button id="assist" aria-label="切换射击辅助"></button><div id="focusRing" hidden></div></section>
 <section id="menu"><svg id="town" viewBox="0 0 720 640" xmlns="http://www.w3.org/2000/svg" aria-label="周浦巡防路线示意图，东南二村出发，经周市路和祝家港路，向西到咸塘港桥" role="img">
 <defs>
  <pattern id="block" width="159" height="126" patternUnits="userSpaceOnUse" patternTransform="rotate(-13)"><rect width="159" height="126" fill="#102b34"/><path d="M0 0H159V126H0ZM15 9h67v37H15zM91 9h54v37H91zM15 56h130v61H15z" fill="none" stroke="#31515a" stroke-width="3"/><path d="M21 15h54v10H21zm0 17h47v8H21zm76-16h42v23H97zM21 63h41v46H21zm50 0h65v9H71zm0 18h65v9H71zm0 19h55v9H71z" fill="#284650"/></pattern>
@@ -169,4 +197,4 @@ window.loadFailed=()=>{
 }
 window.addEventListener('error',e=>{if(e.message&&!window.townReady)loadFailed()})
 })()
-</script><script defer src="zhoupu-v5.js?chair=1" onerror="loadFailed()"></script></html>
+</script><script defer src="zhoupu-v5.js?touch=1" onerror="loadFailed()"></script></html>
